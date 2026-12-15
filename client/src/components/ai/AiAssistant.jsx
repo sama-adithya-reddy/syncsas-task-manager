@@ -158,7 +158,7 @@ export default function AiAssistant({ title, description, category, onAcceptDesc
   );
 }
 
-function SuggestionCard({ label, state, children, onRetry, onRegenerate, onDiscard, onAccept, acceptLabel, acceptDisabled }) {
+export function SuggestionCard({ label, state, children, onRetry, onRegenerate, onDiscard, onAccept, acceptLabel, acceptDisabled }) {
   return (
     <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3 shadow-sm" data-testid={`suggestion-${label}`}>
       <div className="mb-2 flex items-center justify-between">

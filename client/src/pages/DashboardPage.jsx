@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, Skeleton } from '../components/ui/States';
 import StatTile from '../components/dashboard/StatTile';
 import StatusBreakdown from '../components/dashboard/StatusBreakdown';
 import DeadlineList from '../components/dashboard/DeadlineList';
+import AiPlannerPanel from '../components/dashboard/AiPlannerPanel';
 
 function Panel({ title, action, children, className = '' }) {
   return (
@@ -67,6 +68,15 @@ export default function DashboardPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Background refresh after a change made on this page; keeps the current view on failure.
+  const refresh = useCallback(async () => {
+    try {
+      setStats(await dashboardApi.stats());
+    } catch {
+      /* the next full load will surface the error */
+    }
+  }, []);
 
   const firstName = user?.name?.split(' ')[0] || '';
 
@@ -169,6 +179,8 @@ export default function DashboardPage() {
               </div>
             </Panel>
           </div>
+
+          <AiPlannerPanel onTaskUpdated={refresh} />
 
           <div className="grid gap-4 lg:grid-cols-3">
             <Panel

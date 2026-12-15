@@ -118,7 +118,7 @@ client/src
 │   ├── layout/   AppLayout (sidebar + mobile drawer), RouteGuards
 │   ├── tasks/    TaskItem, TaskFilters, TaskFormModal, SubtaskEditor
 │   ├── ai/       AiAssistant, AiModeBadge
-│   └── dashboard/StatTile, StatusBreakdown, DeadlineList
+│   └── dashboard/StatTile, StatusBreakdown, DeadlineList, AiPlannerPanel
 ├── pages/        Login, Register, Dashboard, Tasks, NotFound
 ├── hooks/        useDebounce, useAiStatus
 └── utils/        constants (labels, sort options), format (dates)

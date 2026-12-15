@@ -86,6 +86,7 @@ TaskFlow AI addresses this with:
 - Regenerate for a different suggestion, or discard
 - Loading skeletons, error messages and a Retry button
 - Suggestions are only added to the form when accepted, and only saved when the task is saved
+- **AI suggestions panel on the dashboard**: picks an open task that has no steps yet (nearest deadline first), shows an AI breakdown to edit, regenerate or discard, and adds the steps to the task only when the user clicks **Add steps to task**
 - Mock mode is clearly labelled in the sidebar and on every suggestion
 
 **Quality**
@@ -130,7 +131,7 @@ Details, including the security model, AI design, frontend state management and 
 | **Compound indexes starting with `user`** (`user+createdAt`, `user+deadline`, `user+status`, …) | Every query is scoped to one user, so these serve list, filter, sort and dashboard queries | Extra write cost per index |
 | **Dashboard computed with one aggregation (`$facet`)** | Numbers always come from the database, in a single round trip | Not cached; fine at personal-task scale |
 | **AI behind a provider interface, mock by default** | Works with no API key, offline and in CI; Claude is switched on by an env variable. The key never reaches the browser | Mock output is template-based, not a language model |
-| **AI endpoints never write to the database** | The user reviews, edits and accepts every suggestion; saving only happens through the normal task form | One extra click for the user |
+| **AI endpoints never write to the database** | The user reviews, edits and accepts every suggestion; saving only happens through the normal task API, after an explicit click in the task form or the dashboard panel | One extra click for the user |
 | **Filters, search, sort and page kept in the URL** | Views can be shared and bookmarked, and the back button works | Needed care to avoid race conditions between fast filter changes (fixed and regression-tested) |
 | **Optimistic UI for status and subtask toggles, with rollback** | The interface feels instant | Rollback logic and a toast on failure |
 | **Express 5** | Rejected promises in async handlers go to the error middleware automatically | Newer major version |
@@ -145,7 +146,7 @@ Details, including the security model, AI design, frontend state management and 
 │   │   ├── api/                Axios client and endpoint helpers
 │   │   ├── components/
 │   │   │   ├── ai/             AI assistant panel, mock-mode badge
-│   │   │   ├── dashboard/      Stat tiles, status breakdown, deadline lists
+│   │   │   ├── dashboard/      Stat tiles, status breakdown, deadline lists, AI suggestions panel
 │   │   │   ├── layout/         App shell, route guards
 │   │   │   ├── tasks/          Task row, filters, task form, subtask editor
 │   │   │   └── ui/             Button, inputs, modal, badges, pagination, states
@@ -372,6 +373,8 @@ Get a key from the Claude Console at <https://console.anthropic.com/>. The provi
 
 AI endpoints never write to the database. In the task form the user can generate a description or subtasks, edit them in place, remove individual subtasks, regenerate, or discard. **Accept** copies the suggestion into the form; the task is saved only when the user clicks **Create task / Save changes**. Tasks created with accepted suggestions are marked `aiGenerated` and shown with an "AI-assisted" label.
 
+The **AI suggestions** panel on the dashboard works the same way for existing tasks: the suggested steps are shown for review, and the task is updated only when the user clicks **Add steps to task**.
+
 ## Deployment
 
 The repository is prepared for **Render** (API), **Vercel** (frontend) and **MongoDB Atlas** (database). Nothing has been deployed yet; these steps need your accounts.
@@ -417,6 +420,7 @@ All screenshots were taken from the running application during automated browser
 |---|---|
 | **Login** ![Login](docs/screenshots/01-login.png) | **Register** ![Register](docs/screenshots/02-register.png) |
 | **Tasks** ![Tasks](docs/screenshots/03-tasks.png) | **AI assistant** ![AI assistant](docs/screenshots/04-ai-assistant.png) |
+| **AI suggestions on the dashboard** ![Dashboard AI suggestions](docs/screenshots/08-dashboard-ai-suggestions.png) | |
 | **Dashboard** ![Dashboard](docs/screenshots/05-dashboard.png) | **Mobile** ![Mobile dashboard](docs/screenshots/06-mobile-dashboard.png) ![Mobile tasks](docs/screenshots/07-mobile-tasks.png) |
 
 ## Known limitations
