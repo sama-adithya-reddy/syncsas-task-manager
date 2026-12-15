@@ -24,6 +24,14 @@ describe('environment validation', () => {
     expect(() => loadEnv()).toThrow(/MONGODB_URI[\s\S]*JWT_SECRET/);
   });
 
+  test('rejects the placeholder JWT secret from .env.example', () => {
+    resetEnvCache();
+    process.env.NODE_ENV = 'production';
+    process.env.MONGODB_URI = 'mongodb://localhost/x';
+    process.env.JWT_SECRET = 'replace-with-a-long-random-string-of-at-least-32-characters';
+    expect(() => loadEnv()).toThrow(/placeholder/);
+  });
+
   test('requires an API key when the anthropic provider is selected', () => {
     resetEnvCache();
     process.env.AI_PROVIDER = 'anthropic';

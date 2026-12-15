@@ -86,7 +86,7 @@ TaskFlow AI addresses this with:
 - Responsive layout (sidebar on desktop, drawer on mobile)
 - Accessible forms, keyboard-friendly modal with focus trap, screen-reader labels
 - Toast notifications, loading, empty and error states throughout
-- 111 automated tests (77 server, 34 client); full user journey verified in a real browser
+- 112 automated tests (78 server, 34 client); full user journey verified in a real browser
 
 ## Technology stack
 
@@ -227,7 +227,7 @@ npm --prefix server start      # starts the API with node (NODE_ENV=production i
 | `AUTH_RATE_LIMIT_MAX` | No | `20` | Login/register attempts per IP per 15 minutes |
 | `AI_RATE_LIMIT_MAX` | No | `30` | AI generations per user per 15 minutes |
 
-All variables are validated with Zod at startup; problems are listed and the process exits.
+All variables are validated with Zod at startup; problems are listed and the process exits. The placeholder `JWT_SECRET` from `.env.example` is rejected, so a copied example file can't run with a publicly known secret.
 
 ### Client (`client/.env`)
 
@@ -297,7 +297,7 @@ Notes on the server test setup:
 
 | Suite | Result |
 |---|---|
-| Server: 10 suites (5 unit, 5 integration) | **77 / 77 passed** |
+| Server: 10 suites (5 unit, 5 integration) | **78 / 78 passed** |
 | Client: 4 suites | **34 / 34 passed** |
 | Client lint (oxlint) | 0 errors, 9 style warnings |
 | Client production build | Succeeds (≈ 402 KB JS, ≈ 128 KB gzipped) |

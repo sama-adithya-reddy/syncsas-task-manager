@@ -82,7 +82,7 @@ Express 5 forwards rejected promises from async handlers to the error handler, s
 | Transport and headers | Helmet sets HSTS, CSP, `nosniff`, frame protections. `x-powered-by` is disabled. |
 | CORS | Only origins listed in `CLIENT_URL` get CORS headers. |
 | Error leakage | Unknown errors are logged server-side and returned as a generic 500. |
-| Secrets | `.env` files are git-ignored; startup fails fast if required variables are missing or weak. |
+| Secrets | `.env` files are git-ignored; startup fails fast if required variables are missing or weak, or if `JWT_SECRET` is still the `.env.example` placeholder. |
 
 **Token storage trade-off.** The client keeps the JWT in `localStorage` and sends it as a Bearer header. That works across the Vercel and Render domains without third-party cookies and isn't exposed to CSRF. The cost is that an XSS bug could read the token. The app mitigates XSS by rendering all user content through React (no `dangerouslySetInnerHTML`). Moving to an `httpOnly`, `SameSite` cookie on a shared parent domain would be the next hardening step.
 

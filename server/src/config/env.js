@@ -38,6 +38,13 @@ const envSchema = z
         });
       }
     }
+    if (env.JWT_SECRET && /^replace-with/i.test(env.JWT_SECRET)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['JWT_SECRET'],
+        message: 'JWT_SECRET still has the placeholder value from .env.example; generate a random secret',
+      });
+    }
     if (env.AI_PROVIDER === 'anthropic' && !env.ANTHROPIC_API_KEY) {
       ctx.addIssue({
         code: 'custom',
