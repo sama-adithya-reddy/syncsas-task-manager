@@ -4,7 +4,7 @@ An AI-assisted task and productivity manager. Users organise work into tasks wit
 
 Built as the practical assignment for the **Graduate Software Engineer Trainee – Full-Stack & AI Engineering** role at **SyncSaS Technologies**.
 
-> **SyncSaS Technologies GitHub organization:** `[PLACEHOLDER – add the official SyncSaS Technologies GitHub organization URL here]`
+> **SyncSaS Technologies GitHub organization:** `https://github.com/syncsas`
 >
 > **Live demo:** not deployed yet. See [Deployment](#deployment) for the steps.
 >
