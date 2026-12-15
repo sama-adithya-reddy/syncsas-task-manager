@@ -8,8 +8,19 @@ export const tokenStore = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 };
 
+/**
+ * Base URL for API calls. In development it's '/api' (proxied by Vite). In
+ * production VITE_API_URL points at the backend; a trailing slash or a missing
+ * '/api' suffix is tolerated so a small typo doesn't break every request.
+ */
+export function resolveApiBaseUrl(raw) {
+  const url = (raw || '').trim().replace(/\/+$/, '');
+  if (!url) return '/api';
+  return /\/api$/.test(url) ? url : `${url}/api`;
+}
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL: resolveApiBaseUrl(import.meta.env.VITE_API_URL),
   timeout: 30000,
   headers: { 'Content-Type': 'application/json' },
 });
