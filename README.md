@@ -8,7 +8,7 @@ Built as the practical assignment for the **Graduate Software Engineer Trainee �
 >
 > **Live demo:** not deployed yet. See [Deployment](#deployment) for the steps.
 >
-> **Repository:** `[PLACEHOLDER – add the public GitHub repository URL here]`
+> **Repository:** https://github.com/sama-adithya-reddy/syncsas-task-manager
 
 ![Dashboard](docs/screenshots/05-dashboard.png)
 
@@ -466,7 +466,7 @@ This project was written from scratch for this assignment. It is not a copy of a
 
 | Deliverable | Status |
 |---|---|
-| Public GitHub repository URL | ☐ To do – push and add the URL at the top of this README |
+| Public GitHub repository URL | ☑ https://github.com/sama-adithya-reddy/syncsas-task-manager |
 | README with overview, features and setup | ☑ This file |
 | `.env.example` with required variables, no secrets | ☑ [server/.env.example](server/.env.example), [client/.env.example](client/.env.example) |
 | Database schema documentation | ☑ [docs/DATABASE.md](docs/DATABASE.md) |
