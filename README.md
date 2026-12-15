@@ -7,6 +7,8 @@ Built as the practical assignment for the **Graduate Software Engineer Trainee �
 > **SyncSaS Technologies GitHub organization:** `[PLACEHOLDER – add the official SyncSaS Technologies GitHub organization URL here]`
 >
 > **Live demo:** not deployed yet. See [Deployment](#deployment) for the steps.
+>
+> **Repository:** `[PLACEHOLDER – add the public GitHub repository URL here]`
 
 ![Dashboard](docs/screenshots/05-dashboard.png)
 
@@ -18,6 +20,7 @@ Built as the practical assignment for the **Graduate Software Engineer Trainee �
 - [Features](#features)
 - [Technology stack](#technology-stack)
 - [Architecture](#architecture)
+- [Key technical decisions](#key-technical-decisions)
 - [Folder structure](#folder-structure)
 - [Getting started](#getting-started)
 - [Environment variables](#environment-variables)
@@ -29,6 +32,9 @@ Built as the practical assignment for the **Graduate Software Engineer Trainee �
 - [Screenshots](#screenshots)
 - [Known limitations](#known-limitations)
 - [AI tools used](#ai-tools-used)
+- [External APIs and services](#external-apis-and-services)
+- [Independent implementation](#independent-implementation)
+- [Submission checklist](#submission-checklist)
 
 ---
 
@@ -111,6 +117,23 @@ React SPA (Vercel) ──HTTPS + Bearer JWT──▶ Express API (Render) ──
 The backend is layered: **routes → middleware (rate limit, auth, Zod validation) → controllers → services → Mongoose models**. All database access and the ownership rule live in the services, so every task query is filtered by the user id taken from the verified JWT.
 
 Details, including the security model, AI design, frontend state management and test strategy: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Key technical decisions
+
+| Decision | Why | Trade-off |
+|---|---|---|
+| **Ownership enforced in the service layer**: every task query filters on `{ _id, user }`, with `user` taken from the verified JWT | One place to get right; a controller can't forget the check, and ids sent by the client are never trusted | Services take the user id as an argument everywhere |
+| **404, not 403, for another user's task** | Doesn't reveal that the task id exists | Slightly less specific error for legitimate debugging |
+| **Stateless JWT (Bearer header)** | Simple to scale and to deploy frontend and backend on different domains | Logout is client-side; a token stays valid until it expires (7 days by default) |
+| **Zod for both env and request validation** | One schema gives parsing, types and readable field errors; bad config fails at startup, not at the first request | Another dependency alongside Mongoose's own validation |
+| **Subtasks embedded in the task document** | Always read and written with their task; one query, atomic updates | Capped at 50 per task; not queryable on their own |
+| **Compound indexes starting with `user`** (`user+createdAt`, `user+deadline`, `user+status`, …) | Every query is scoped to one user, so these serve list, filter, sort and dashboard queries | Extra write cost per index |
+| **Dashboard computed with one aggregation (`$facet`)** | Numbers always come from the database, in a single round trip | Not cached; fine at personal-task scale |
+| **AI behind a provider interface, mock by default** | Works with no API key, offline and in CI; Claude is switched on by an env variable. The key never reaches the browser | Mock output is template-based, not a language model |
+| **AI endpoints never write to the database** | The user reviews, edits and accepts every suggestion; saving only happens through the normal task form | One extra click for the user |
+| **Filters, search, sort and page kept in the URL** | Views can be shared and bookmarked, and the back button works | Needed care to avoid race conditions between fast filter changes (fixed and regression-tested) |
+| **Optimistic UI for status and subtask toggles, with rollback** | The interface feels instant | Rollback logic and a toast on failure |
+| **Express 5** | Rejected promises in async handlers go to the error middleware automatically | Newer major version |
 
 ## Folder structure
 
@@ -417,6 +440,39 @@ This project was built with **Claude Code** (Anthropic's coding agent, running t
 - checked the dashboard colour palette with a colour-vision-deficiency validator.
 
 All test results in this README come from actual runs. The application's own AI feature uses the rule-based mock provider by default, as described in [AI integration](#ai-integration).
+
+## External APIs and services
+
+| Service | Used for | Required? |
+|---|---|---|
+| **MongoDB** (MongoDB Atlas in production) | Database | Yes |
+| **Anthropic Claude API** (Messages API via `@anthropic-ai/sdk`) | Real AI suggestions when `AI_PROVIDER=anthropic` | No – the documented mock AI service is the default. The Anthropic provider is unit-tested against a stubbed client; it has not been run against the live API because no key was available during development |
+| **Render** / **Vercel** | Hosting for the API and the frontend (configuration included) | No – any Node host and static host will do |
+| **GitHub Actions** | CI: tests, lint and build on every push | No |
+
+No other third-party APIs are called. Icons (Lucide) are bundled into the app and text uses the system font stack, so nothing is loaded from a CDN.
+
+## Independent implementation
+
+This project was written from scratch for this assignment. It is not a copy of an existing project or template. AI assistance was used as permitted and is disclosed in full in [AI tools used](#ai-tools-used).
+
+> **Candidate confirmation:** `[PLACEHOLDER – candidate's own statement and name, confirming the work is independently implemented and that they understand and can explain the code]`
+
+## Submission checklist
+
+| Deliverable | Status |
+|---|---|
+| Public GitHub repository URL | ☐ To do – push and add the URL at the top of this README |
+| README with overview, features and setup | ☑ This file |
+| `.env.example` with required variables, no secrets | ☑ [server/.env.example](server/.env.example), [client/.env.example](client/.env.example) |
+| Database schema documentation | ☑ [docs/DATABASE.md](docs/DATABASE.md) |
+| API documentation | ☑ [docs/API.md](docs/API.md) |
+| Screenshots | ☑ [Screenshots](#screenshots) and [docs/screenshots/](docs/screenshots/) |
+| Live deployed URL | ☐ Not deployed yet – optional; see [Deployment](#deployment) |
+| Architecture and technical decisions | ☑ [Architecture](#architecture), [Key technical decisions](#key-technical-decisions), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| AI tools and external APIs used | ☑ [AI tools used](#ai-tools-used), [External APIs and services](#external-apis-and-services) |
+| Independent implementation confirmation | ☐ Candidate to complete in [Independent implementation](#independent-implementation) |
+| SyncSaS Technologies GitHub organization link | ☐ Placeholder at the top – official URL not yet known |
 
 ## License
 
