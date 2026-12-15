@@ -15,6 +15,7 @@ export function validateRegister({ name, email, password, confirmPassword }) {
   if (!email.trim()) errors.email = 'Email is required';
   else if (!EMAIL_RE.test(email.trim())) errors.email = 'Please enter a valid email address';
   if (password.length < 8) errors.password = 'Password must be at least 8 characters';
+  else if (new TextEncoder().encode(password).length > 72) errors.password = 'Password must be at most 72 characters';
   else if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) errors.password = 'Password must contain a letter and a number';
   if (confirmPassword !== password) errors.confirmPassword = 'Passwords do not match';
   return errors;

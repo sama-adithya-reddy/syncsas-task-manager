@@ -241,6 +241,15 @@ describe('search, filter, sort and pagination', () => {
     expect(ids.size).toBe(5);
   });
 
+  test('ignores or rejects operator injection in query strings', async () => {
+    const injected = await list('?search[$ne]=x&category[$regex]=.*');
+    // Express 5's simple query parser keeps these as literal keys; they never reach Mongo as operators.
+    expect([200, 400]).toContain(injected.status);
+    if (injected.status === 200) expect(injected.body.meta.pagination.total).toBe(5);
+    const arr = await list('?category=Design&category=Marketing');
+    expect(arr.status).toBe(400);
+  });
+
   test('rejects invalid query parameters', async () => {
     expect((await list('?page=0')).status).toBe(400);
     expect((await list('?sortBy=hack')).status).toBe(400);

@@ -11,6 +11,10 @@ describe('auth validators', () => {
     expect(registerSchema.safeParse({ name: 'Ada', email: 'a@b.co', password: 'short1' }).success).toBe(false);
     expect(registerSchema.safeParse({ name: 'Ada', email: 'a@b.co', password: 'nonumbers' }).success).toBe(false);
     expect(registerSchema.safeParse({ name: 'Ada', email: 'not-an-email', password: 'abc12345' }).success).toBe(false);
+    // bcrypt ignores bytes after 72, so longer passwords are rejected
+    expect(registerSchema.safeParse({ name: 'Ada', email: 'a@b.co', password: `a1${'x'.repeat(70)}` }).success).toBe(true);
+    expect(registerSchema.safeParse({ name: 'Ada', email: 'a@b.co', password: `a1${'x'.repeat(71)}` }).success).toBe(false);
+    expect(registerSchema.safeParse({ name: 'Ada', email: 'a@b.co', password: `a1${'é'.repeat(36)}` }).success).toBe(false);
   });
 });
 

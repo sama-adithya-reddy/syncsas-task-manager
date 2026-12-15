@@ -59,6 +59,13 @@ describe('POST /api/auth/login', () => {
     expect(res.body.data.token).toEqual(expect.any(String));
   });
 
+  test('rejects NoSQL operator injection in credentials', async () => {
+    await registerUser(app);
+    const res = await request(app).post('/api/auth/login').send({ email: { $gt: '' }, password: { $gt: '' } });
+    expect(res.status).toBe(400);
+    expect(res.body.data).toBeUndefined();
+  });
+
   test('gives the same error for a wrong password and an unknown email', async () => {
     const { credentials } = await registerUser(app);
     const wrongPw = await request(app).post('/api/auth/login').send({ email: credentials.email, password: 'WrongPass1' });
