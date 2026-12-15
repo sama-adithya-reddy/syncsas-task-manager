@@ -38,7 +38,7 @@ export default function TaskItem({ task, onUpdate, onEdit, onDelete, busy = fals
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
             <div className="min-w-0">
               <h3 className={`break-words text-sm font-semibold ${completed ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{task.title}</h3>
-              {task.description && <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-sm text-slate-500">{task.description}</p>}
+              {task.description && <p className="mt-0.5 line-clamp-2 text-sm text-slate-500">{task.description.replace(/\s+/g, ' ')}</p>}
             </div>
 
             <div className="flex items-center gap-1">

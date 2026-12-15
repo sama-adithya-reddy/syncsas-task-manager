@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 
 /** A single headline number. Text stays in text colors; the icon chip carries the accent. */
-export default function StatTile({ label, value, icon: Icon, accent = 'bg-slate-100 text-slate-600', hint, to }) {
+export default function StatTile({ label, value, icon: Icon, accent = 'bg-slate-100 text-slate-600', hint, to, className = '' }) {
   const body = (
     <>
       <div className="flex items-center justify-between">
@@ -18,10 +18,10 @@ export default function StatTile({ label, value, icon: Icon, accent = 'bg-slate-
   );
   if (to) {
     return (
-      <Link to={to} className="card block p-4 transition-shadow hover:shadow-md sm:p-5" aria-label={`${label}: ${value}. View tasks`}>
+      <Link to={to} className={`card block p-4 transition-shadow hover:shadow-md sm:p-5 ${className}`} aria-label={`${label}: ${value}. View tasks`}>
         {body}
       </Link>
     );
   }
-  return <div className="card p-4 sm:p-5">{body}</div>;
+  return <div className={`card p-4 sm:p-5 ${className}`}>{body}</div>;
 }

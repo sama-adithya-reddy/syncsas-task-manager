@@ -97,6 +97,31 @@ describe('TasksPage', () => {
     await waitFor(() => expect(tasksApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ priority: 'low', page: 1 })));
   });
 
+  test('two filter changes in quick succession are both kept', async () => {
+    tasksApi.list.mockResolvedValue(page([sampleTask()]));
+    renderPage('/tasks?priority=high');
+    await screen.findByText('Write report');
+    await screen.findByRole('option', { name: 'Home' });
+    // Dispatch both changes back-to-back outside act(), as a real browser does,
+    // so the router has not re-rendered between them.
+    const change = (el, value) => {
+      el.value = value;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const priority = screen.getByLabelText('Filter by priority');
+    const category = screen.getByLabelText('Filter by category');
+    const prevActEnv = globalThis.IS_REACT_ACT_ENVIRONMENT;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      change(priority, '');
+      change(category, 'Home');
+    } finally {
+      globalThis.IS_REACT_ACT_ENVIRONMENT = prevActEnv;
+    }
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('?category=Home'));
+    await waitFor(() => expect(tasksApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ priority: '', category: 'Home' })));
+  });
+
   test('search is debounced into the query', async () => {
     const user = userEvent.setup();
     tasksApi.list.mockResolvedValue(page([sampleTask()]));
@@ -104,6 +129,41 @@ describe('TasksPage', () => {
     await screen.findByText('Write report');
     await user.type(screen.getByLabelText('Search tasks'), 'report');
     await waitFor(() => expect(tasksApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'report' })));
+  });
+
+  test('ignores a slow response from a superseded filter request', async () => {
+    const user = userEvent.setup();
+    let resolveSlow;
+    tasksApi.list
+      .mockResolvedValueOnce(page([sampleTask()])) // initial load
+      .mockImplementationOnce(() => new Promise((r) => (resolveSlow = r))) // priority=high (slow)
+      .mockResolvedValueOnce(page([sampleTask({ id: 't9', title: 'Low task', priority: 'low' })])); // priority=low (fast)
+    renderPage();
+    await screen.findByText('Write report');
+
+    await user.selectOptions(screen.getByLabelText('Filter by priority'), 'high');
+    await user.selectOptions(screen.getByLabelText('Filter by priority'), 'low');
+    expect(await screen.findByText('Low task')).toBeInTheDocument();
+
+    resolveSlow(page([sampleTask({ id: 'stale', title: 'Stale high task' })]));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText('Stale high task')).not.toBeInTheDocument();
+    expect(screen.getByText('Low task')).toBeInTheDocument();
+  });
+
+  test('status changes apply immediately and roll back if the request fails', async () => {
+    const user = userEvent.setup();
+    let rejectUpdate;
+    tasksApi.list.mockResolvedValue(page([sampleTask()]));
+    tasksApi.update.mockImplementation(() => new Promise((_, rej) => (rejectUpdate = rej)));
+    renderPage();
+    await screen.findByText('Write report');
+
+    await user.click(screen.getByRole('button', { name: 'Mark "Write report" as completed' }));
+    expect(screen.getByRole('button', { name: 'Mark "Write report" as not completed' })).toBeInTheDocument();
+
+    rejectUpdate({ response: { data: { error: { message: 'Server error' } } } });
+    expect(await screen.findByRole('button', { name: 'Mark "Write report" as completed' })).toBeInTheDocument();
   });
 
   test('deletes a task only after confirmation', async () => {

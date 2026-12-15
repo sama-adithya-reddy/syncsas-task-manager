@@ -163,8 +163,23 @@ function detectDomain(text) {
 
 const pick = (list, variant, offset = 0) => list[(variant + offset) % list.length];
 
+const LEADING_VERBS = new Set([
+  'prepare', 'write', 'build', 'create', 'plan', 'fix', 'organize', 'organise', 'design', 'launch', 'implement',
+  'update', 'review', 'finish', 'complete', 'deliver', 'make', 'draft', 'develop', 'refactor', 'deploy', 'set', 'run',
+  'host', 'schedule', 'research', 'migrate', 'test', 'improve', 'publish', 'submit', 'revise', 'record', 'clean',
+]);
+const PREPOSITIONS = new Set(['for', 'on', 'about', 'with', 'to', 'up', 'in', 'at', 'of', 'the', 'a', 'an', 'my', 'our']);
+
+/**
+ * Noun phrase used inside templates: "Prepare investor pitch" -> "the investor pitch".
+ * Falls back to the lower-cased title when stripping the verb would read badly.
+ */
 function topicFrom(title) {
   const t = String(title).trim().replace(/[.!?]+$/, '');
+  const words = t.split(/\s+/);
+  if (words.length > 1 && LEADING_VERBS.has(words[0].toLowerCase()) && !PREPOSITIONS.has(words[1].toLowerCase())) {
+    return `the ${words.slice(1).join(' ')}`;
+  }
   return t.charAt(0).toLowerCase() + t.slice(1);
 }
 
@@ -218,4 +233,4 @@ function createMockProvider({ latencyMs = 0 } = {}) {
   };
 }
 
-module.exports = { createMockProvider, detectDomain, generateDescription, generateSubtasks };
+module.exports = { createMockProvider, detectDomain, generateDescription, generateSubtasks, topicFrom };

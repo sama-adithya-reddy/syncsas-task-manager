@@ -124,12 +124,14 @@ export default function AiAssistant({ title, description, category, onAcceptDesc
             {subs.status === 'ready' && (
               <ul className="space-y-2">
                 {subs.value.map((item, i) => (
-                  <li key={item.key} className="flex items-center gap-2">
-                    <span className="w-5 text-right text-xs text-slate-400" aria-hidden="true">
+                  <li key={item.key} className="flex items-start gap-2">
+                    <span className="mt-2 w-5 shrink-0 text-right text-xs text-slate-400" aria-hidden="true">
                       {i + 1}.
                     </span>
-                    <input
-                      className="field-input py-1.5"
+                    <textarea
+                      rows={2}
+                      maxLength={200}
+                      className="field-input resize-none py-1.5 leading-snug field-sizing-content"
                       value={item.title}
                       aria-label={`Suggested subtask ${i + 1}`}
                       onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
@@ -139,7 +141,7 @@ export default function AiAssistant({ title, description, category, onAcceptDesc
                     />
                     <button
                       type="button"
-                      className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                      className="mt-1 rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
                       aria-label={`Remove suggested subtask ${i + 1}`}
                       onClick={() => setSubs((s) => ({ ...s, value: s.value.filter((v) => v.key !== item.key) }))}
                     >

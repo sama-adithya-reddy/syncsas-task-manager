@@ -77,7 +77,6 @@ export default function LoginPage() {
           value={form.password}
           onChange={update('password')}
           error={errors.password}
-          placeholder="••••••••"
         />
         <Button type="submit" className="w-full" size="lg" loading={submitting}>
           {submitting ? 'Logging in…' : 'Log in'}

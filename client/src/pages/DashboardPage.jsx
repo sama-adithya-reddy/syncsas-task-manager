@@ -96,7 +96,11 @@ export default function DashboardPage() {
             icon={ClipboardList}
             title="Your dashboard is empty"
             description="Create a task to start tracking progress. Statistics here are calculated from your own tasks."
-            action={newTaskLink}
+            action={
+              <Link to="/tasks?new=1" className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50">
+                <Plus className="h-4 w-4" aria-hidden="true" /> Create your first task
+              </Link>
+            }
           />
         </div>
       )}
@@ -110,6 +114,7 @@ export default function DashboardPage() {
             <StatTile label="Pending" value={stats.pending} icon={CircleDashed} accent="bg-amber-50 text-amber-700" hint="To do + in progress" to="/tasks?status=todo,in_progress" />
             <StatTile
               label="Overdue"
+              className="col-span-2 lg:col-span-1"
               value={stats.overdue}
               icon={AlertTriangle}
               accent={stats.overdue ? 'bg-red-50 text-red-600' : 'bg-slate-100 text-slate-500'}

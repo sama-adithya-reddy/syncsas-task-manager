@@ -1,4 +1,4 @@
-const { detectDomain, generateDescription, generateSubtasks, createMockProvider } = require('../../src/services/ai/mockProvider');
+const { detectDomain, generateDescription, generateSubtasks, createMockProvider, topicFrom } = require('../../src/services/ai/mockProvider');
 
 describe('mock AI provider', () => {
   test('detects a domain from title keywords', () => {
@@ -39,6 +39,14 @@ describe('mock AI provider', () => {
     const a = generateSubtasks({ title: 'Study for exam', count: 4, variant: 0 });
     const b = generateSubtasks({ title: 'Study for exam', count: 4, variant: 1 });
     expect(a).not.toEqual(b);
+  });
+
+  test('builds a readable topic phrase from the title', () => {
+    expect(topicFrom('Prepare investor pitch presentation')).toBe('the investor pitch presentation');
+    expect(topicFrom('Fix login bug in API')).toBe('the login bug in API');
+    expect(topicFrom('Study for exam')).toBe('study for exam');
+    expect(topicFrom('Set up CI')).toBe('set up CI');
+    expect(topicFrom('Groceries')).toBe('groceries');
   });
 
   test('provider identifies itself as mock', async () => {

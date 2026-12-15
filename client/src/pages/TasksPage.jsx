@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { ClipboardList, Plus, SearchX } from 'lucide-react';
@@ -61,21 +61,29 @@ export default function TasksPage() {
   const [formState, setFormState] = useState({ open: false, task: null });
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  // Incremented per list request; responses from superseded requests are ignored
+  // so a slow, older response can never overwrite newer filter results.
+  const latestRequest = useRef(0);
+
+  // React Router's setSearchParams(prev => ...) derives `prev` from the last
+  // *rendered* URL, and navigation renders in a transition. Two quick filter
+  // changes would therefore race and the first would be lost. Track the latest
+  // requested params ourselves and always build on them.
+  const pendingParams = useRef(params);
+  useEffect(() => {
+    pendingParams.current = params;
+  }, [params]);
 
   const updateParams = useCallback(
     (changes, { resetPage = true } = {}) => {
-      setParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          Object.entries(changes).forEach(([k, v]) => {
-            if (v === '' || v === null || v === undefined || v === false || (k === 'sort' && v === DEFAULT_SORT)) next.delete(k);
-            else next.set(k, String(v));
-          });
-          if (resetPage) next.delete('page');
-          return next;
-        },
-        { replace: true }
-      );
+      const next = new URLSearchParams(pendingParams.current);
+      Object.entries(changes).forEach(([k, v]) => {
+        if (v === '' || v === null || v === undefined || v === false || (k === 'sort' && v === DEFAULT_SORT)) next.delete(k);
+        else next.set(k, String(v));
+      });
+      if (resetPage) next.delete('page');
+      pendingParams.current = next;
+      setParams(next, { replace: true });
     },
     [setParams]
   );
@@ -95,6 +103,7 @@ export default function TasksPage() {
 
   const fetchTasks = useCallback(
     async ({ silent = false } = {}) => {
+      const requestId = ++latestRequest.current;
       if (!silent) setStatus('loading');
       const [sortBy, order] = filters.sort.split(':');
       try {
@@ -109,6 +118,7 @@ export default function TasksPage() {
           page: filters.page,
           limit: filters.limit,
         });
+        if (requestId !== latestRequest.current) return;
         // If the current page became empty (e.g. after deleting), step back.
         if (result.tasks.length === 0 && filters.page > 1 && result.pagination.total > 0) {
           updateParams({ page: result.pagination.totalPages }, { resetPage: false });
@@ -117,6 +127,7 @@ export default function TasksPage() {
         setData(result);
         setStatus('ready');
       } catch (err) {
+        if (requestId !== latestRequest.current) return;
         setError(getErrorMessage(err));
         setStatus('error');
       }
@@ -147,17 +158,23 @@ export default function TasksPage() {
       return next;
     });
 
+  const replaceTask = (next) => setData((d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === next.id ? next : t)) }));
+
+  // Optimistic: show the change immediately, then reconcile with the server
+  // response (or roll back if the request fails).
   async function handleUpdate(task, changes) {
     setBusy(task.id, true);
+    replaceTask({ ...task, ...changes });
     try {
       const updated = await tasksApi.update(task.id, changes);
-      setData((d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === updated.id ? updated : t)) }));
+      replaceTask(updated);
       if (changes.status) {
         toast.success(changes.status === 'completed' ? 'Task completed' : 'Status updated');
         // Re-query so filters/sorting stay accurate (e.g. a status filter is active).
         fetchTasks({ silent: true });
       }
     } catch (err) {
+      replaceTask(task);
       toast.error(getErrorMessage(err));
     } finally {
       setBusy(task.id, false);
