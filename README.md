@@ -93,7 +93,7 @@ TaskFlow AI addresses this with:
 - Responsive layout (sidebar on desktop, drawer on mobile)
 - Accessible forms, keyboard-friendly modal with focus trap, screen-reader labels
 - Toast notifications, loading, empty and error states throughout
-- 112 automated tests (78 server, 34 client); full user journey verified in a real browser
+- 117 automated tests (78 server, 39 client); full user journey verified in a real browser
 
 ## Technology stack
 
@@ -322,7 +322,7 @@ Notes on the server test setup:
 | Suite | Result |
 |---|---|
 | Server: 10 suites (5 unit, 5 integration) | **78 / 78 passed** |
-| Client: 4 suites | **34 / 34 passed** |
+| Client: 4 suites | **39 / 39 passed** |
 | Client lint (oxlint) | 0 errors, 9 style warnings |
 | Client production build | Succeeds (≈ 402 KB JS, ≈ 128 KB gzipped) |
 
