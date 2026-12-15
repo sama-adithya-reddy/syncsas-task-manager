@@ -1,0 +1,160 @@
+# Architecture
+
+## Overview
+
+TaskFlow AI is a three-tier web application:
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    SPA["React SPA<br/>(Vite build on Vercel)"]
+  end
+  subgraph API["Express API (Render)"]
+    MW["helmet · CORS · JSON limit<br/>rate limit · auth · Zod validation"]
+    C[Controllers]
+    S[Services]
+    AI["AI service<br/>mock | anthropic"]
+  end
+  DB[(MongoDB Atlas)]
+  CL[Anthropic API]
+
+  SPA -- "HTTPS + Bearer JWT" --> MW --> C --> S --> DB
+  C --> AI
+  AI -. "optional, server-side key" .-> CL
+```
+
+- **Client**: a single-page React app. It holds no secrets; the only credential it stores is the user's own JWT.
+- **API**: a stateless Express server. Any instance can serve any request, so it can scale horizontally.
+- **Database**: MongoDB, accessed only by the API.
+- **AI provider**: called only by the API. The Anthropic key, if used, never reaches the browser.
+
+## Backend
+
+### Layers
+
+```
+server/src
+├── config/        env.js (Zod-validated environment), db.js (Mongoose connection)
+├── models/        User, Task (schemas, indexes, JSON transforms)
+├── validators/    Zod schemas for every request body, query and param
+├── middleware/    auth (JWT), validate, errorHandler, rateLimiters
+├── services/      business logic and all database access
+│   └── ai/        provider interface, mock provider, Anthropic provider
+├── controllers/   thin HTTP adapters: read req, call a service, send a response
+├── routes/        URL → middleware chain → controller
+├── utils/         ApiError, apiResponse, jwt, escapeRegex
+├── app.js         builds the Express app (used by server.js and by tests)
+└── server.js      loads env, connects to MongoDB, listens, handles shutdown
+```
+
+Each layer only calls the one below it. Controllers never touch Mongoose; services never touch `req`/`res`. That keeps the business rules testable and the ownership rule in one place.
+
+### Request lifecycle
+
+```
+Request
+  → helmet (security headers)
+  → cors (allow-list from CLIENT_URL)
+  → express.json (100 KB limit)
+  → route
+      → rate limiter (auth and AI routes)
+      → requireAuth: verify JWT (HS256), load the user, set req.user
+      → validate: Zod parses body/query/params, unknown fields rejected
+      → controller → service → MongoDB
+  → sendSuccess → { success: true, data, meta? }
+Errors anywhere
+  → errorHandler → { success: false, error: { code, message, details? } }
+```
+
+Express 5 forwards rejected promises from async handlers to the error handler, so there are no try/catch wrappers in controllers.
+
+### Security model
+
+| Concern | Measure |
+|---|---|
+| Passwords | bcrypt, 12 rounds. Hash is `select: false` and stripped from JSON. Passwords over 72 bytes are rejected (bcrypt would silently ignore the rest). |
+| Authentication | JWT (HS256, explicit algorithm list), secret ≥ 32 characters enforced at startup, expiry `JWT_EXPIRES_IN`. The user is re-loaded on each request, so a deleted account's token stops working. |
+| Authorization | Every task query includes `user: req.user.id` from the verified token. Another user's task returns 404, the same as a missing one, so ids can't be probed. `user` in a request body is rejected and the field is immutable in the schema. |
+| Injection | Zod requires strings where strings are expected, so `{ "$gt": "" }` objects are rejected. Search input is regex-escaped. Sort fields come from an allow-list. |
+| Mass assignment | Body schemas are `.strict()`: unknown fields are a 400. |
+| Brute force | Rate limits on login/register (per IP) and AI generation (per user). |
+| User enumeration | Login gives one message for "no such user" and "wrong password", and compares against a dummy hash when the user doesn't exist so timing is similar. Registration does reveal that an email is taken (409); that is the usual trade-off for a sign-up form. |
+| Transport and headers | Helmet sets HSTS, CSP, `nosniff`, frame protections. `x-powered-by` is disabled. |
+| CORS | Only origins listed in `CLIENT_URL` get CORS headers. |
+| Error leakage | Unknown errors are logged server-side and returned as a generic 500. |
+| Secrets | `.env` files are git-ignored; startup fails fast if required variables are missing or weak. |
+
+**Token storage trade-off.** The client keeps the JWT in `localStorage` and sends it as a Bearer header. That works across the Vercel and Render domains without third-party cookies and isn't exposed to CSRF. The cost is that an XSS bug could read the token. The app mitigates XSS by rendering all user content through React (no `dangerouslySetInnerHTML`). Moving to an `httpOnly`, `SameSite` cookie on a shared parent domain would be the next hardening step.
+
+### AI service design
+
+```
+services/ai/index.js         getProvider() picks a provider from AI_PROVIDER
+                             suggestDescription(), suggestSubtasks(): validate, clean, normalise
+services/ai/mockProvider.js  deterministic rule-based generator (default)
+services/ai/anthropicProvider.js  Claude via @anthropic-ai/sdk (optional)
+```
+
+Both providers implement the same interface:
+
+```js
+{ name, model, isMock, generateDescription(input), generateSubtasks(input) }
+```
+
+- **Mock provider (default).** Not a language model. It detects a domain from keywords in the title (software, writing, presentation, study, planning, general) and fills templates. `variant` picks different templates, so Regenerate gives a different answer. It needs no network or key, so the whole feature works in development, CI and demos. The API reports `mock: true` and the UI labels it "AI: Mock mode".
+- **Anthropic provider (optional).** Set `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`. It uses `client.beta.messages.parse()` with a Zod output schema, so the response is validated JSON (`{ description }` or `{ subtasks: [] }`). It uses low effort (short, simple generations), maps SDK errors to clean API errors (429, 503, 502), handles `stop_reason: "refusal"`, and enables the API's server-side refusal fallback. Task text is wrapped in `<task>` tags and the system prompt treats it as data, not instructions. The model is configurable with `ANTHROPIC_MODEL` (default `claude-opus-5-5`).
+- **Human in the loop.** AI endpoints only return suggestions. The client shows them in an editable panel; the user can edit, regenerate, discard or accept. Accepting only copies the text into the form. Nothing is written until the user saves the task, and accepted tasks are flagged `aiGenerated: true`.
+
+Adding another provider means writing one file with the same interface and one branch in `getProvider()`.
+
+## Frontend
+
+```
+client/src
+├── api/          axios instance (base URL, token header, 401 handling) and typed endpoint helpers
+├── context/      AuthContext: user, status (loading | authenticated | unauthenticated), login/register/logout
+├── components/
+│   ├── ui/       Button, Field (Input/Textarea/Select), Modal, ConfirmDialog, Badge, Pagination, States, Spinner
+│   ├── layout/   AppLayout (sidebar + mobile drawer), RouteGuards
+│   ├── tasks/    TaskItem, TaskFilters, TaskFormModal, SubtaskEditor
+│   ├── ai/       AiAssistant, AiModeBadge
+│   └── dashboard/StatTile, StatusBreakdown, DeadlineList
+├── pages/        Login, Register, Dashboard, Tasks, NotFound
+├── hooks/        useDebounce, useAiStatus
+└── utils/        constants (labels, sort options), format (dates)
+```
+
+### State
+
+- **Auth**: React context. On load, a saved token is checked with `GET /auth/me` before protected pages render (a spinner shows meanwhile). Any 401 on an authenticated request signs the user out everywhere.
+- **Task list filters**: kept in the URL query string (`/tasks?status=todo&sort=deadline:asc&page=2`). Filtered views can be bookmarked and shared, the back button works, and the dashboard can link straight to "overdue" or "high priority".
+- **Server data**: fetched per page with plain `useEffect` + Axios. Two race conditions found during browser testing are handled explicitly: responses from superseded list requests are ignored, and filter updates build on the latest *requested* URL rather than the last rendered one (React Router's functional `setSearchParams` would otherwise drop the first of two quick changes). Both have regression tests.
+- **Mutations**: status and subtask toggles update optimistically and roll back if the request fails. Creates, edits and deletes refetch the current page so sorting and filters stay correct.
+
+### UI and accessibility
+
+- Tailwind CSS v4 with a small design-token theme (brand indigo, slate neutrals).
+- Every control has a label; validation errors are linked with `aria-describedby` and announced with `role="alert"`.
+- The modal moves focus inside, traps Tab, closes on Escape and returns focus to the opener.
+- Loading skeletons, empty states and error states with retry on every data view.
+- Dashboard status colours (amber/blue/emerald) were checked with a colour-vision-deficiency validator, and every coloured mark is also labelled with text.
+- Responsive: sidebar on desktop, drawer below 1024 px; verified at 390 px with no horizontal overflow.
+- `prefers-reduced-motion` disables animations.
+
+## Testing strategy
+
+| Layer | Tool | What it covers |
+|---|---|---|
+| Server unit | Jest | Mock AI provider, AI service clean-up, Anthropic provider with a stubbed SDK client (no network), validators, env validation |
+| Server integration | Jest + Supertest + mongodb-memory-server | Real Express app and real MongoDB: auth flows, JWT edge cases, CRUD, ownership isolation between two users, search/filter/sort/pagination, dashboard numbers, AI endpoints, rate limiting, CORS, headers, injection attempts |
+| Client component | Vitest + React Testing Library | Login/register validation, session restore, route guards, AI assistant (generate, edit, regenerate, discard, retry, accept), task form, task list, filters, deletion confirmation, dashboard rendering, race-condition regressions |
+| End-to-end | Playwright (run manually during development) | The full 16-step user journey in headless Chrome against the running stack, plus mobile layout and a cross-origin production build |
+
+## Deployment topology
+
+```
+Vercel (static SPA, client/)  ──HTTPS──▶  Render web service (server/)  ──TLS──▶  MongoDB Atlas
+        VITE_API_URL                        CLIENT_URL, MONGODB_URI, JWT_SECRET, AI_PROVIDER
+```
+
+The SPA is static, so Vercel serves it from its CDN, and `vercel.json` rewrites every path to `index.html` for client-side routing. The API is a single Node web service with a health check at `/api/health`. `TRUST_PROXY=true` makes rate limiting use the real client IP behind Render's proxy.

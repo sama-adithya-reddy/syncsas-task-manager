@@ -1,0 +1,36 @@
+# Render Blueprint for the TaskFlow AI API.
+# Render dashboard -> New -> Blueprint -> select this repository.
+# Values marked `sync: false` are prompted for when the blueprint is first applied.
+services:
+  - type: web
+    name: taskflow-ai-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: MONGODB_URI
+        sync: false # MongoDB Atlas connection string
+      - key: JWT_SECRET
+        generateValue: true # Render generates a random secret
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: CLIENT_URL
+        sync: false # e.g. https://taskflow-ai.vercel.app (comma-separate several origins)
+      - key: AI_PROVIDER
+        value: mock # set to "anthropic" and add ANTHROPIC_API_KEY to use Claude
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_MODEL
+        value: claude-opus-5-5
+      - key: MOCK_AI_LATENCY_MS
+        value: "400"

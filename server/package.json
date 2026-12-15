@@ -45,6 +45,7 @@
     "collectCoverageFrom": [
       "src/**/*.js",
       "!src/server.js"
-    ]
+    ],
+    "globalSetup": "<rootDir>/tests/helpers/globalSetup.js"
   }
 }
