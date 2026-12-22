@@ -169,3 +169,7 @@ React handles state changes. CSS handles transitions, motion preferences and cha
 Board handles use pointer capture and a damped spring updated on animation frames. React updates only when the target column changes during pointer movement. The board compares previous and current card bounds to animate a move or rollback. The status selector and keyboard controls remain available. Reduced motion skips spring effects. Counters respond to preference changes during playback.
 
 Modal focus restoration runs independently of a short inert exit copy. Palette Enter consumes its default action so returning focus cannot activate an unrelated control. Authentication validation lives in utils/credentials.js. AuthProvider and the auth context are separate modules for Fast Refresh.
+
+## Public entry and scene lifecycle
+
+The root route resolves session state before choosing the public landing page or redirecting to the dashboard. The landing and authentication surfaces share PlannerScene. It draws a static canvas first and conditionally imports the WebGL renderer. Workspace routes do not instantiate the scene. The illustration and preview images use synthetic content and do not access the API. See [scene design and measurements](PREMIUM-3D-UPGRADE.md).

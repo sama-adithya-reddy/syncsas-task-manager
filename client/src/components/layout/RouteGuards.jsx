@@ -11,7 +11,7 @@ export function ProtectedRoute() {
   return <Outlet />;
 }
 
-/** Login/register: signed-in users are sent to the dashboard. */
+/** Public home and authentication pages: signed-in users are sent to the dashboard. */
 export function PublicOnlyRoute() {
   const { status } = useAuth();
   if (status === 'loading') return <FullPageSpinner label="Restoring your session" />;

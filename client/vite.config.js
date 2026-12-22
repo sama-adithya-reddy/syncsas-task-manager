@@ -18,6 +18,17 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     plugins: [react(), tailwindcss()],
+    // Cache Three's math and geometry separately from the WebGL renderer.
+    // Both stay behind the scene's dynamic import.
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [{ name: 'three-core', test: /[\\/]three[\\/]build[\\/]three\.core\.js$/ }],
+          },
+        },
+      },
+    },
     server: {
       port: 5173,
       // In development the client calls /api and Vite forwards it to the API,

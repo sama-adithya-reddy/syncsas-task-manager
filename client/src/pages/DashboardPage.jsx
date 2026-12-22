@@ -115,7 +115,7 @@ export default function DashboardPage() {
       )}
 
       {status === 'ready' && stats.total === 0 && (
-        <div className="card">
+        <div className="card insight-empty">
           <EmptyState
             icon={ClipboardList}
             title="Your dashboard is empty"
@@ -194,7 +194,7 @@ export default function DashboardPage() {
                       role="progressbar"
                       aria-label="Completion"
                       aria-valuenow={stats.completionRate}
-                      className="relative grid size-28 shrink-0 place-items-center text-2xl font-semibold text-slate-900"
+                      className="insight-dial relative grid size-24 sm:size-28 shrink-0 place-items-center text-xl sm:text-2xl tabular-nums font-semibold text-slate-900"
                     >
                       <svg
                         viewBox="0 0 100 100"
@@ -211,7 +211,7 @@ export default function DashboardPage() {
                           pathLength="100"
                           strokeDasharray="100"
                           strokeDashoffset={100 - stats.completionRate}
-                          strokeLinecap="round"
+                          strokeLinecap={stats.completionRate ? "round" : "butt"}
                           className="insight-ring stroke-emerald-600"
                         />
                       </svg>

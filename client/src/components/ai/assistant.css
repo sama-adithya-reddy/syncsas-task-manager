@@ -1,0 +1,71 @@
+.ai-proposal {
+  transition:
+    border-color 150ms,
+    box-shadow 150ms;
+}
+.ai-proposal:focus-within,
+.ai-proposal:hover {
+  border-color: var(--color-brand-300);
+  box-shadow: 0 6px 16px -9px #4f46e54d;
+}
+.ai-proposal[data-phase='loading'] {
+  background-image: linear-gradient(105deg, transparent 24%, #818cf824, transparent 76%);
+  background-size: 260% 100%;
+}
+.ai-accepted {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ai-proposal[data-phase='loading'] {
+    animation: ai-light 1.55s ease-in-out infinite alternate;
+  }
+  section:has(.ai-proposal[data-phase='loading']) .lucide-sparkles {
+    animation: ai-pulse 850ms ease-in-out infinite alternate;
+  }
+  .ai-proposal[data-phase='ready'],
+  .ai-proposal [role='alert'] {
+    animation: ai-in 200ms ease-out;
+  }
+  .ai-accepted {
+    animation: ai-confirm 950ms ease-out;
+  }
+}
+@keyframes ai-light {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@keyframes ai-pulse {
+  from {
+    scale: 0.9;
+    rotate: -6deg;
+  }
+  to {
+    scale: 1.12;
+    rotate: 6deg;
+    filter: drop-shadow(0 0 4px #818cf899);
+  }
+}
+@keyframes ai-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+@keyframes ai-confirm {
+  0% {
+    opacity: 0;
+    scale: 0.65;
+  }
+  18%,
+  78% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

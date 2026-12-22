@@ -121,6 +121,7 @@ export default function Board({ tasks, renderItem, move, busy }) {
             <section
               key={value}
               data-column={value}
+              data-drop={active && value !== drag.task.status ? true : undefined}
               aria-label={label}
               className={
                 'min-w-0 rounded-2xl border p-3 transition-colors ' +
@@ -137,7 +138,7 @@ export default function Board({ tasks, renderItem, move, busy }) {
               <div className={'rounded-full bg-brand-500 my-1 h-1 transition-opacity ' + (active ? 'opacity-100' : 'opacity-0')} />
               {!lane.length && (
                 <p className="rounded-lg border border-dashed border-slate-300 py-8 text-center text-sm text-slate-500">
-                  No tasks here
+                  {active ? 'Drop here' : 'No tasks here'}
                 </p>
               )}
               <ul className="space-y-3">
@@ -146,7 +147,7 @@ export default function Board({ tasks, renderItem, move, busy }) {
                     task,
                     <button
                       disabled={busy.has(task.id)}
-                      className="touch-none cursor-grab rounded p-1 text-slate-700 hover:bg-brand-50 active:cursor-grabbing"
+                      className="touch-none cursor-grab rounded-lg p-2 text-slate-700 hover:bg-brand-50 active:cursor-grabbing"
                       aria-label={'Move ' + task.title}
                       aria-describedby="board-help"
                       aria-pressed={drag?.task === task}
@@ -179,7 +180,7 @@ export default function Board({ tasks, renderItem, move, busy }) {
           ref={ghost}
           className="pointer-events-none fixed top-0 left-0 z-50"
         >
-          <div className="max-w-52 truncate rounded-xl border border-brand-300 bg-white p-4 text-sm font-semibold shadow-xl">
+          <div className="tf-lift max-w-52 truncate rounded-xl border border-brand-300 bg-white p-4 text-sm font-semibold shadow-xl">
             {drag.task.title}
           </div>
         </div>

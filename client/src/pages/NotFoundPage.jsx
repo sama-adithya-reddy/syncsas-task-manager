@@ -11,7 +11,7 @@ export default function NotFoundPage() {
         description="The page you are looking for doesn't exist or has moved."
         action={
           <Link to="/" className="inline-flex h-10 items-center rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700">
-            Go to dashboard
+            Go home
           </Link>
         }
       />

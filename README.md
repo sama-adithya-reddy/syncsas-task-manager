@@ -1,6 +1,6 @@
 # TaskFlow AI
 
-**Production-readiness branch** | [Readiness and measured limits](docs/PRODUCTION-READINESS.md) | [Deployment and recovery](docs/PRODUCTION-DEPLOYMENT.md) | [Account API](docs/API.md)
+**[Premium 3D experience](docs/PREMIUM-3D-UPGRADE.md)** | [Screenshots](docs/premium/) | [Walkthrough](docs/premium/walkthrough.webm) | [Readiness and measured limits](docs/PRODUCTION-READINESS.md) | [Deployment and recovery](docs/PRODUCTION-DEPLOYMENT.md) | [Account API](docs/API.md)
 
 The local demo uses synthetic data, temporary storage and mock AI. Browser sessions use an HttpOnly cookie with server-side revocation. Settings includes profile, persistent preferences, export, account deletion and device sign-out. Email recovery requires provider configuration. Policies are owner-review drafts.
 
@@ -99,13 +99,13 @@ TaskFlow AI addresses this with:
 - Responsive layout (sidebar on desktop, drawer on mobile)
 - Accessible forms, keyboard-friendly modal with focus trap, screen-reader labels
 - Toast notifications, loading, empty and error states throughout
-- 145 automated tests (85 server, 60 client) plus selected Chromium workflows
+- 153 automated tests (85 server, 68 client) plus selected Chromium workflows
 
 ## Technology stack
 
 | Layer | Technologies |
 |---|---|
-| Frontend | React 19, Vite 8, React Router 7, Axios, Tailwind CSS 4, Lucide React, React Hot Toast |
+| Frontend | React 19, Three.js, Vite 8, React Router 7, Axios, Tailwind CSS 4, Lucide React, React Hot Toast |
 | Backend | Node.js (≥ 20), Express 5, JSON Web Tokens, bcryptjs, Zod 4, Helmet, CORS, express-rate-limit |
 | Database | MongoDB with Mongoose 9 (MongoDB Atlas compatible) |
 | AI | Modular AI service: rule-based mock provider (default) and optional Anthropic Claude provider via `@anthropic-ai/sdk` |
@@ -328,9 +328,9 @@ Notes on the server test setup:
 | Suite | Result |
 |---|---|
 | Server: 11 suites | **85 / 85 passed** |
-| Client: 12 suites | **60 / 60 passed** |
+| Client: 15 suites | **68 / 68 passed** |
 | Client lint (oxlint) | 0 errors, 0 warnings |
-| Client production build | Succeeds (452.07 kB JS, 143.24 kB gzipped) |
+| Client production build | Succeeds (274.86 kB entry, 87.74 kB gzipped, plus route and scene chunks) |
 
 What the tests cover:
 
@@ -409,7 +409,7 @@ All screenshots were taken from the running application during automated browser
 
 ## AI tools used
 
-OpenAI Codex assisted with the production-readiness changes and V2 implementation, test development, browser automation, review and documentation. The original disclosure follows.
+OpenAI Codex assisted with the Three.js scene, landing page, production-readiness changes and V2 implementation, test development, browser automation, review and documentation. The original disclosure follows.
 
 This project was built with **Claude Code** (Anthropic's coding agent, running the Claude Opus 5.5 model) in VS Code. Working from the assignment brief, it:
 

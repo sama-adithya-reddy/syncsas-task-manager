@@ -5,6 +5,7 @@ import { aiApi } from '../../api';
 import { getErrorMessage } from '../../api/client';
 import Button from '../ui/Button';
 import { Skeleton } from '../ui/States';
+import './assistant.css';
 import AiModeBadge from './AiModeBadge';
 
 const IDLE = { status: 'idle', value: null, error: '', variant: 0, mock: false };
@@ -17,6 +18,7 @@ const IDLE = { status: 'idle', value: null, error: '', variant: 0, mock: false }
 export default function AiAssistant({ title, description, category, onAcceptDescription, onAcceptSubtasks }) {
   const [desc, setDesc] = useState(IDLE);
   const [subs, setSubs] = useState(IDLE);
+  const [accepted, setAccepted] = useState(0);
   const requestIds = useRef({ desc: 0, subs: 0 });
 
   const controllers = useRef({});
@@ -79,6 +81,7 @@ export default function AiAssistant({ title, description, category, onAcceptDesc
     )
       return;
     onAcceptDescription(text);
+    setAccepted((n) => n + 1);
     setDesc(IDLE);
   }
 
@@ -86,6 +89,7 @@ export default function AiAssistant({ title, description, category, onAcceptDesc
     const list = subs.value.map((s) => s.title.trim()).filter(Boolean);
     if (!list.length) return;
     onAcceptSubtasks(list);
+    setAccepted((n) => n + 1);
     setSubs(IDLE);
   }
 
@@ -96,7 +100,13 @@ export default function AiAssistant({ title, description, category, onAcceptDesc
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="ai-assistant-heading" className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <Sparkles className="h-4 w-4 text-brand-600" aria-hidden="true" /> AI assistant
+          <span key={accepted} className="relative grid size-5 place-items-center" aria-hidden="true">
+            <Sparkles className="size-4 text-brand-600" />
+            {accepted > 0 && (
+              <Check className="ai-accepted absolute inset-0 size-5 rounded-full bg-emerald-600 p-0.5 text-white" />
+            )}
+          </span>
+          AI assistant
         </h3>
         <AiModeBadge compact />
       </div>
@@ -220,7 +230,8 @@ export function SuggestionCard({
 }) {
   return (
     <div
-      className="mt-3 rounded-lg border border-slate-200 bg-white p-3 shadow-sm"
+      className="ai-proposal mt-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
+      data-phase={state.status}
       data-testid={`suggestion-${label}`}
     >
       <div className="mb-2 flex items-center justify-between">
