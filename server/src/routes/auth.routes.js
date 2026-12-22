@@ -9,10 +9,11 @@ module.exports = function authRoutes() {
   const router = Router();
   const limiter = createAuthLimiter();
 
-  router.post('/register', limiter, validate(registerSchema), ctrl.register);
-  router.post('/login', limiter, validate(loginSchema), ctrl.login);
+  router.post('/register', validate(registerSchema), ctrl.register);
+  router.post('/login', validate(loginSchema), ctrl.login);
   router.get('/me', requireAuth, ctrl.me);
   router.post('/logout', requireAuth, ctrl.logout);
 
+  router.use(require('./account.routes')(limiter));
   return router;
 };

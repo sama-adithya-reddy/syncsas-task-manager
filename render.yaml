@@ -9,8 +9,8 @@ services:
     rootDir: server
     buildCommand: npm ci --omit=dev
     startCommand: npm start
-    healthCheckPath: /api/health
-    autoDeploy: true
+    healthCheckPath: /api/ready
+    autoDeploy: false
     envVars:
       - key: NODE_ENV
         value: production
@@ -25,11 +25,9 @@ services:
       - key: JWT_EXPIRES_IN
         value: 7d
       - key: CLIENT_URL
-        sync: false # e.g. https://taskflow-ai.vercel.app (comma-separate several origins)
+        sync: false # e.g. https://app.example.com (comma-separate several origins)
       - key: AI_PROVIDER
         value: mock # set to "anthropic" and add ANTHROPIC_API_KEY to use Claude
-      - key: ANTHROPIC_API_KEY
-        sync: false
       - key: ANTHROPIC_MODEL
         value: claude-opus-5-5
       - key: MOCK_AI_LATENCY_MS

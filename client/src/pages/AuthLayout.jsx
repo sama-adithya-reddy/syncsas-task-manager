@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { CheckCircle2, Sparkles, Circle } from 'lucide-react';
 import Logo from '../components/ui/Logo';
 
@@ -48,6 +49,14 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
           <p className="mt-1.5 text-sm text-slate-500">{subtitle}</p>
           <div className="mt-8">{children}</div>
           {footer && <p className="mt-6 text-center text-sm text-slate-500">{footer}</p>}
+          <nav className="mt-5 flex justify-center gap-4 text-xs text-slate-600">
+            <Link to="/privacy" className="hover:underline">
+              Privacy
+            </Link>
+            <Link to="/terms" className="hover:underline">
+              Terms of use
+            </Link>
+          </nav>
         </div>
       </div>
     </div>

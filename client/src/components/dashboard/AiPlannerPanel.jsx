@@ -1,4 +1,5 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import AiAccess from '../ai/AiAccess';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { CheckCircle2, ListPlus, Sparkles, Trash2 } from 'lucide-react';
@@ -112,124 +113,126 @@ export default function AiPlannerPanel({ onTaskUpdated }) {
         </h2>
         <AiModeBadge compact />
       </div>
-      <p className="mb-4 text-xs text-slate-500">
-        Break an open task into actionable steps. Nothing is saved until you review the steps and add them.
-      </p>
-
-      {listState.status === 'loading' && (
-        <div className="space-y-2" aria-label="Loading tasks for AI suggestions">
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-9 w-40" />
-        </div>
-      )}
-
-      {listState.status === 'error' && (
-        <ErrorState title="Couldn't load your open tasks" message={listState.error} onRetry={loadTasks} />
-      )}
-
-      {listState.status === 'ready' && tasks.length === 0 && (
-        <p className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-600">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-          Every open task already has steps. New tasks without steps will show up here.
+      <AiAccess>
+        <p className="mb-4 text-xs text-slate-500">
+          Break an open task into actionable steps. Nothing is saved until you review the steps and add them.
         </p>
-      )}
 
-      {listState.status === 'ready' && task && (
-        <>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <div className="min-w-0 flex-1">
-              <label htmlFor="ai-planner-task" className="field-label">
-                Task without steps
-              </label>
-              <select
-                id="ai-planner-task"
-                className="field-input"
-                value={selectedId}
-                disabled={saving}
-                onChange={(e) => {
-                  reset();
-                  setSelectedId(e.target.value);
-                }}
-              >
-                {tasks.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.title}
-                    {t.deadline ? ` — ${relativeDeadline(t.deadline)}` : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {suggestion.status === 'idle' && (
-              <Button variant="subtle" onClick={() => generate(0)}>
-                <ListPlus className="h-4 w-4" aria-hidden="true" /> Break into steps
-              </Button>
-            )}
+        {listState.status === 'loading' && (
+          <div className="space-y-2" aria-label="Loading tasks for AI suggestions">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-9 w-40" />
           </div>
+        )}
 
-          <div aria-live="polite">
-            {suggestion.status !== 'idle' && (
-              <SuggestionCard
-                label="Suggested steps"
-                state={suggestion}
-                onRetry={() => generate(suggestion.variant)}
-                onRegenerate={() => generate(suggestion.variant + 1)}
-                onDiscard={reset}
-                onAccept={accept}
-                acceptLabel={saving ? 'Adding…' : `Add ${stepCount} steps to task`}
-                acceptDisabled={saving || stepCount === 0}
-              >
-                {suggestion.status === 'ready' && (
-                  <ul className="space-y-2">
-                    {suggestion.value.map((item, i) => (
-                      <li key={item.key} className="flex items-start gap-2">
-                        <span className="mt-2 w-5 shrink-0 text-right text-xs text-slate-400" aria-hidden="true">
-                          {i + 1}.
-                        </span>
-                        <textarea
-                          rows={1}
-                          maxLength={200}
-                          className="field-input resize-none py-1.5 leading-snug field-sizing-content"
-                          value={item.title}
-                          aria-label={`Suggested step ${i + 1}`}
-                          disabled={saving}
-                          onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
-                          onChange={(e) =>
-                            setSuggestion((s) => ({
-                              ...s,
-                              value: s.value.map((v) =>
-                                v.key === item.key ? { ...v, title: e.target.value } : v,
-                              ),
-                            }))
-                          }
-                        />
-                        <button
-                          type="button"
-                          className="mt-1 rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                          aria-label={`Remove suggested step ${i + 1}`}
-                          disabled={saving}
-                          onClick={() =>
-                            setSuggestion((s) => ({ ...s, value: s.value.filter((v) => v.key !== item.key) }))
-                          }
-                        >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </SuggestionCard>
-            )}
-          </div>
+        {listState.status === 'error' && (
+          <ErrorState title="Couldn't load your open tasks" message={listState.error} onRetry={loadTasks} />
+        )}
 
-          <p className="mt-3 text-xs text-slate-500">
-            You can also generate a description or steps while creating or editing a task on the{' '}
-            <Link to="/tasks" className="font-medium text-brand-600 hover:text-brand-700">
-              Tasks page
-            </Link>
-            .
+        {listState.status === 'ready' && tasks.length === 0 && (
+          <p className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-600">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+            Every open task already has steps. New tasks without steps will show up here.
           </p>
-        </>
-      )}
+        )}
+
+        {listState.status === 'ready' && task && (
+          <>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+              <div className="min-w-0 flex-1">
+                <label htmlFor="ai-planner-task" className="field-label">
+                  Task without steps
+                </label>
+                <select
+                  id="ai-planner-task"
+                  className="field-input"
+                  value={selectedId}
+                  disabled={saving}
+                  onChange={(e) => {
+                    reset();
+                    setSelectedId(e.target.value);
+                  }}
+                >
+                  {tasks.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.title}
+                      {t.deadline ? ` — ${relativeDeadline(t.deadline)}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {suggestion.status === 'idle' && (
+                <Button variant="subtle" onClick={() => generate(0)}>
+                  <ListPlus className="h-4 w-4" aria-hidden="true" /> Break into steps
+                </Button>
+              )}
+            </div>
+
+            <div aria-live="polite">
+              {suggestion.status !== 'idle' && (
+                <SuggestionCard
+                  label="Suggested steps"
+                  state={suggestion}
+                  onRetry={() => generate(suggestion.variant)}
+                  onRegenerate={() => generate(suggestion.variant + 1)}
+                  onDiscard={reset}
+                  onAccept={accept}
+                  acceptLabel={saving ? 'Adding…' : `Add ${stepCount} steps to task`}
+                  acceptDisabled={saving || stepCount === 0}
+                >
+                  {suggestion.status === 'ready' && (
+                    <ul className="space-y-2">
+                      {suggestion.value.map((item, i) => (
+                        <li key={item.key} className="flex items-start gap-2">
+                          <span className="mt-2 w-5 shrink-0 text-right text-xs text-slate-400" aria-hidden="true">
+                            {i + 1}.
+                          </span>
+                          <textarea
+                            rows={1}
+                            maxLength={200}
+                            className="field-input resize-none py-1.5 leading-snug field-sizing-content"
+                            value={item.title}
+                            aria-label={`Suggested step ${i + 1}`}
+                            disabled={saving}
+                            onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                            onChange={(e) =>
+                              setSuggestion((s) => ({
+                                ...s,
+                                value: s.value.map((v) =>
+                                  v.key === item.key ? { ...v, title: e.target.value } : v,
+                                ),
+                              }))
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="mt-1 rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                            aria-label={`Remove suggested step ${i + 1}`}
+                            disabled={saving}
+                            onClick={() =>
+                              setSuggestion((s) => ({ ...s, value: s.value.filter((v) => v.key !== item.key) }))
+                            }
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </SuggestionCard>
+              )}
+            </div>
+
+            <p className="mt-3 text-xs text-slate-500">
+              You can also generate a description or steps while creating or editing a task on the{' '}
+              <Link to="/tasks" className="font-medium text-brand-600 hover:text-brand-700">
+                Tasks page
+              </Link>
+              .
+            </p>
+          </>
+        )}
+      </AiAccess>
     </section>
   );
 }

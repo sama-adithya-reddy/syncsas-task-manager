@@ -19,8 +19,14 @@ function buildMatch(userId, query) {
   if (query.status?.length) match.status = { $in: query.status };
   if (query.priority?.length) match.priority = { $in: query.priority };
   if (query.category) match.category = { $regex: `^${escapeRegex(query.category)}$`, $options: 'i' };
+  if (query.from || query.before) {
+    match.deadline = {};
+    if (query.from) match.deadline.$gte = new Date(query.from);
+    if (query.before) match.deadline.$lt = new Date(query.before);
+  }
   if (query.overdue === 'true') {
-    match.deadline = { $ne: null, $lt: new Date() };
+    const cutoff = match.deadline?.$lt;
+    match.deadline = { ...match.deadline, $ne: null, $lt: cutoff && cutoff < new Date() ? cutoff : new Date() };
     match.status = { $ne: 'completed', ...(query.status?.length ? { $in: query.status } : {}) };
   }
   if (query.search) {
@@ -54,23 +60,34 @@ async function listTasks(userId, query) {
     {
       $addFields: {
         _noDeadline: { $cond: [{ $ifNull: ['$deadline', false] }, 0, 1] },
-        _priorityRank: { $switch: { branches: [
-          { case: { $eq: ['$priority', 'high'] }, then: 3 },
-          { case: { $eq: ['$priority', 'medium'] }, then: 2 },
-        ], default: 1 } },
+        _priorityRank: {
+          $switch: {
+            branches: [
+              { case: { $eq: ['$priority', 'high'] }, then: 3 },
+              { case: { $eq: ['$priority', 'medium'] }, then: 2 },
+            ],
+            default: 1,
+          },
+        },
         _titleLower: { $toLower: '$title' },
       },
     },
     { $sort: buildSort(sortBy, order) },
     {
       $facet: {
-        items: [{ $skip: (page - 1) * limit }, { $limit: limit }, { $project: { _noDeadline: 0, _priorityRank: 0, _titleLower: 0 } }],
+        items: [
+          { $skip: (page - 1) * limit },
+          { $limit: limit },
+          { $project: { _noDeadline: 0, _priorityRank: 0, _titleLower: 0 } },
+        ],
         total: [{ $count: 'count' }],
       },
     },
   ];
 
-  const [result] = await Task.aggregate(pipeline);
+  // Keep common indexed sorts directly after $match.
+  if (sortBy === 'createdAt' || sortBy === 'updatedAt') pipeline.splice(1, 1);
+  const [result] = await Task.aggregate(pipeline).option({ maxTimeMS: 10000 });
   const total = result.total[0]?.count || 0;
   const tasks = result.items.map((doc) => Task.hydrate(doc).toJSON());
   return {
@@ -97,12 +114,19 @@ function normalize(data) {
   if (!data.subtasks) return data;
   return {
     ...data,
-    subtasks: data.subtasks.map(({ id, title, completed }) => (id ? { _id: id, title, completed } : { title, completed })),
+    subtasks: data.subtasks.map(({ id, title, completed }) =>
+      id ? { _id: id, title, completed } : { title, completed },
+    ),
   };
 }
 
 async function createTask(userId, data) {
   const task = await Task.create({ ...normalize(data), user: userId });
+  // Cover an in-flight create that raced account deletion after requireAuth.
+  if (!(await require('../models/User').exists({ _id: userId }))) {
+    await Task.deleteOne({ _id: task._id, user: userId });
+    throw ApiError.unauthorized();
+  }
   return task.toJSON();
 }
 

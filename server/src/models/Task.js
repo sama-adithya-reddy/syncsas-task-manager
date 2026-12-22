@@ -17,7 +17,7 @@ const subtaskSchema = new mongoose.Schema(
         return ret;
       },
     },
-  }
+  },
 );
 
 const taskSchema = new mongoose.Schema(
@@ -53,11 +53,11 @@ const taskSchema = new mongoose.Schema(
         return ret;
       },
     },
-  }
+  },
 );
 
 // Every query is scoped by user, so `user` leads each compound index.
-taskSchema.index({ user: 1, createdAt: -1 });
+taskSchema.index({ user: 1, createdAt: -1, _id: -1 });
 taskSchema.index({ user: 1, deadline: 1 });
 taskSchema.index({ user: 1, status: 1 });
 taskSchema.index({ user: 1, priority: 1 });

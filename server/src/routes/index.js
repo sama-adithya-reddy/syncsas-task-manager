@@ -16,13 +16,22 @@ module.exports = function apiRoutes() {
       data: {
         status: db === 'connected' ? 'ok' : 'degraded',
         database: db,
-        ai: providerInfo(),
+        ...(process.env.NODE_ENV === 'production' ? {} : { ai: providerInfo() }),
         uptimeSeconds: Math.round(process.uptime()),
         timestamp: new Date().toISOString(),
       },
     });
   });
 
+  router.get('/ready', (_req, res) =>
+    res.status(dbState() === 'connected' ? 200 : 503).json({ success: dbState() === 'connected' }),
+  );
+  router.use(['/auth/register', '/auth/login'], require('../middleware/rateLimiters').createAuthLimiter());
+  router.use((_req, res, next) =>
+    dbState() === 'connected'
+      ? next()
+      : res.status(503).json({ success: false, error: { code: 'OFFLINE', message: 'Temporarily unavailable' } }),
+  );
   router.use('/auth', authRoutes());
   router.use('/tasks', taskRoutes());
   router.use('/dashboard', dashboardRoutes());

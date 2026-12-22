@@ -1,3 +1,4 @@
+import AppBoundary from './components/ui/AppBoundary';
 import { WorkspaceProvider } from './hooks/useWorkspace';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -22,16 +23,18 @@ systemTheme.addEventListener('change', syncTheme);
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <WorkspaceProvider>
-          <App />
-        </WorkspaceProvider>
-        <Toaster
-          position="bottom-right"
-          toastOptions={{ duration: 3500, style: { fontSize: '14px', borderRadius: '10px' } }}
-        />
-      </AuthProvider>
-    </BrowserRouter>
+    <AppBoundary>
+      <BrowserRouter>
+        <AuthProvider>
+          <WorkspaceProvider>
+            <App />
+          </WorkspaceProvider>
+          <Toaster
+            position="bottom-right"
+            toastOptions={{ duration: 3500, style: { fontSize: '14px', borderRadius: '10px' } }}
+          />
+        </AuthProvider>
+      </BrowserRouter>
+    </AppBoundary>
   </StrictMode>,
 );

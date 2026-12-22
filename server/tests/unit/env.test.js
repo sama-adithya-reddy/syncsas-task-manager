@@ -8,6 +8,15 @@ describe('environment validation', () => {
     resetEnvCache();
   });
 
+  test('production rejects local temporary storage and insecure origins', () => {
+    resetEnvCache();
+    Object.assign(process.env, {
+      NODE_ENV: 'production',
+      MONGODB_URI: 'mongodb://127.0.0.1:27017/demo',
+      CLIENT_URL: 'http://example.test',
+    });
+    expect(() => loadEnv()).toThrow(/MONGODB_URI[\s\S]*CLIENT_URL/);
+  });
   test('loads test configuration', () => {
     resetEnvCache();
     const env = loadEnv();

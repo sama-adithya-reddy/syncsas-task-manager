@@ -11,11 +11,19 @@ export function AuthProvider({ children }) {
   const [status, setStatus] = useState(() => (tokenStore.get() ? 'loading' : 'unauthenticated'));
 
   const clearSession = useCallback(() => {
+    toast.dismiss?.();
     tokenStore.clear();
     setUser(null);
     setStatus('unauthenticated');
   }, []);
 
+  useEffect(() => {
+    function switched(event) {
+      if (event.key === 'taskflow.session-present') window.location.reload();
+    }
+    window.addEventListener('storage', switched);
+    return () => window.removeEventListener('storage', switched);
+  }, []);
   // Restore an existing session on first load.
   useEffect(() => {
     if (!tokenStore.get()) return undefined;
@@ -46,8 +54,8 @@ export function AuthProvider({ children }) {
     return () => setUnauthorizedHandler(() => {});
   }, [clearSession]);
 
-  const startSession = useCallback(({ user: u, token }) => {
-    tokenStore.set(token);
+  const startSession = useCallback(({ user: u }) => {
+    tokenStore.set();
     setUser(u);
     setStatus('authenticated');
     return u;
@@ -60,11 +68,15 @@ export function AuthProvider({ children }) {
     try {
       await authApi.logout();
     } catch {
-      // Logging out is client-side for stateless JWTs; ignore network errors.
+      toast.error('Could not confirm server logout. Retry before leaving this device.');
+      return;
     }
     clearSession();
   }, [clearSession]);
 
-  const value = useMemo(() => ({ user, status, login, register, logout }), [user, status, login, register, logout]);
+  const value = useMemo(
+    () => ({ user, setUser, clearSession, status, login, register, logout }),
+    [user, clearSession, status, login, register, logout],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

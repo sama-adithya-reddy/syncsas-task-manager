@@ -1,3 +1,4 @@
+import AiAccess from '../ai/AiAccess';
 import { useEffect, useRef, useState } from 'react';
 import { Check, ListPlus, RefreshCw, Sparkles, Trash2, Wand2, X, AlertCircle } from 'lucide-react';
 import { aiApi } from '../../api';
@@ -99,105 +100,109 @@ export default function AiAssistant({ title, description, category, onAcceptDesc
         </h3>
         <AiModeBadge compact />
       </div>
-      <p className="mt-1 text-xs text-slate-500">
-        {canGenerate
-          ? 'Suggestions are only added to the form when you accept them, and saved when you save the task.'
-          : 'Enter a task title (3+ characters) to get suggestions.'}
-      </p>
+      <AiAccess>
+        <p className="mt-1 text-xs text-slate-500">
+          {canGenerate
+            ? 'Suggestions are only added to the form when you accept them, and saved when you save the task.'
+            : 'Enter a task title (3+ characters) to get suggestions.'}
+        </p>
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant="subtle"
-          onClick={() => run('desc', desc.status === 'ready' ? desc.variant + 1 : 0)}
-          disabled={!canGenerate || desc.status === 'loading'}
-        >
-          <Wand2 className="h-4 w-4" aria-hidden="true" /> Generate description
-        </Button>
-        <Button
-          size="sm"
-          variant="subtle"
-          onClick={() => run('subs', subs.status === 'ready' ? subs.variant + 1 : 0)}
-          disabled={!canGenerate || subs.status === 'loading'}
-        >
-          <ListPlus className="h-4 w-4" aria-hidden="true" /> Break into subtasks
-        </Button>
-      </div>
-
-      <div aria-live="polite">
-        {desc.status !== 'idle' && (
-          <SuggestionCard
-            label="Suggested description"
-            state={desc}
-            onRetry={() => run('desc', desc.variant)}
-            onRegenerate={() => run('desc', desc.variant + 1)}
-            onDiscard={() => discard('desc')}
-            onAccept={acceptDescription}
-            acceptLabel="Use description"
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="subtle"
+            onClick={() => run('desc', desc.status === 'ready' ? desc.variant + 1 : 0)}
+            disabled={!canGenerate || desc.status === 'loading'}
           >
-            {desc.status === 'ready' && (
-              <>
-                <label htmlFor="ai-desc-edit" className="sr-only">
-                  Edit suggested description
-                </label>
-                <textarea
-                  id="ai-desc-edit"
-                  className="field-input min-h-36 resize-y text-sm"
-                  value={desc.value}
-                  onChange={(e) => setDesc((s) => ({ ...s, value: e.target.value }))}
-                />
-              </>
-            )}
-          </SuggestionCard>
-        )}
-
-        {subs.status !== 'idle' && (
-          <SuggestionCard
-            label="Suggested subtasks"
-            state={subs}
-            onRetry={() => run('subs', subs.variant)}
-            onRegenerate={() => run('subs', subs.variant + 1)}
-            onDiscard={() => discard('subs')}
-            onAccept={acceptSubtasks}
-            acceptLabel={`Add ${subs.value?.filter((s) => s.title.trim()).length || 0} subtasks`}
-            acceptDisabled={!subs.value?.some((s) => s.title.trim())}
+            <Wand2 className="h-4 w-4" aria-hidden="true" /> Generate description
+          </Button>
+          <Button
+            size="sm"
+            variant="subtle"
+            onClick={() => run('subs', subs.status === 'ready' ? subs.variant + 1 : 0)}
+            disabled={!canGenerate || subs.status === 'loading'}
           >
-            {subs.status === 'ready' && (
-              <ul className="space-y-2">
-                {subs.value.map((item, i) => (
-                  <li key={item.key} className="flex items-start gap-2">
-                    <span className="mt-2 w-5 shrink-0 text-right text-xs text-slate-400" aria-hidden="true">
-                      {i + 1}.
-                    </span>
-                    <textarea
-                      rows={2}
-                      maxLength={200}
-                      className="field-input resize-none py-1.5 leading-snug field-sizing-content"
-                      value={item.title}
-                      aria-label={`Suggested subtask ${i + 1}`}
-                      onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
-                      onChange={(e) =>
-                        setSubs((s) => ({
-                          ...s,
-                          value: s.value.map((v) => (v.key === item.key ? { ...v, title: e.target.value } : v)),
-                        }))
-                      }
-                    />
-                    <button
-                      type="button"
-                      className="mt-1 rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                      aria-label={`Remove suggested subtask ${i + 1}`}
-                      onClick={() => setSubs((s) => ({ ...s, value: s.value.filter((v) => v.key !== item.key) }))}
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SuggestionCard>
-        )}
-      </div>
+            <ListPlus className="h-4 w-4" aria-hidden="true" /> Break into subtasks
+          </Button>
+        </div>
+
+        <div aria-live="polite">
+          {desc.status !== 'idle' && (
+            <SuggestionCard
+              label="Suggested description"
+              state={desc}
+              onRetry={() => run('desc', desc.variant)}
+              onRegenerate={() => run('desc', desc.variant + 1)}
+              onDiscard={() => discard('desc')}
+              onAccept={acceptDescription}
+              acceptLabel="Use description"
+            >
+              {desc.status === 'ready' && (
+                <>
+                  <label htmlFor="ai-desc-edit" className="sr-only">
+                    Edit suggested description
+                  </label>
+                  <textarea
+                    id="ai-desc-edit"
+                    className="field-input min-h-36 resize-y text-sm"
+                    value={desc.value}
+                    onChange={(e) => setDesc((s) => ({ ...s, value: e.target.value }))}
+                  />
+                </>
+              )}
+            </SuggestionCard>
+          )}
+
+          {subs.status !== 'idle' && (
+            <SuggestionCard
+              label="Suggested subtasks"
+              state={subs}
+              onRetry={() => run('subs', subs.variant)}
+              onRegenerate={() => run('subs', subs.variant + 1)}
+              onDiscard={() => discard('subs')}
+              onAccept={acceptSubtasks}
+              acceptLabel={`Add ${subs.value?.filter((s) => s.title.trim()).length || 0} subtasks`}
+              acceptDisabled={!subs.value?.some((s) => s.title.trim())}
+            >
+              {subs.status === 'ready' && (
+                <ul className="space-y-2">
+                  {subs.value.map((item, i) => (
+                    <li key={item.key} className="flex items-start gap-2">
+                      <span className="mt-2 w-5 shrink-0 text-right text-xs text-slate-400" aria-hidden="true">
+                        {i + 1}.
+                      </span>
+                      <textarea
+                        rows={2}
+                        maxLength={200}
+                        className="field-input resize-none py-1.5 leading-snug field-sizing-content"
+                        value={item.title}
+                        aria-label={`Suggested subtask ${i + 1}`}
+                        onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                        onChange={(e) =>
+                          setSubs((s) => ({
+                            ...s,
+                            value: s.value.map((v) => (v.key === item.key ? { ...v, title: e.target.value } : v)),
+                          }))
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="mt-1 rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                        aria-label={`Remove suggested subtask ${i + 1}`}
+                        onClick={() =>
+                          setSubs((s) => ({ ...s, value: s.value.filter((v) => v.key !== item.key) }))
+                        }
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </SuggestionCard>
+          )}
+        </div>
+      </AiAccess>
     </section>
   );
 }

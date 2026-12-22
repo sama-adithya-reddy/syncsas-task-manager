@@ -92,6 +92,9 @@ export default function LoginPage() {
           {submitting ? 'Logging in…' : 'Log in'}
         </Button>
       </form>
+      <Link className="mt-5 block text-center text-sm font-medium text-brand-600 hover:underline" to="/forgot">
+        Forgot password?
+      </Link>
     </AuthLayout>
   );
 }

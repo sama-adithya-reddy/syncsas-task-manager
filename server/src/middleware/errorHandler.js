@@ -1,8 +1,8 @@
-const mongoose = require('mongoose');
+﻿const mongoose = require('mongoose');
 const ApiError = require('../utils/ApiError');
 
 function notFound(req, _res, next) {
-  next(ApiError.notFound(`Route not found: ${req.method} ${req.originalUrl}`));
+  next(ApiError.notFound('Route not found'));
 }
 
 // eslint-disable-next-line no-unused-vars
@@ -22,7 +22,8 @@ function errorHandler(err, req, res, _next) {
     error = ApiError.conflict('A record with that value already exists');
   } else if (!(err instanceof ApiError)) {
     // Unknown error: log it, but don't leak internals to the client.
-    if (process.env.NODE_ENV !== 'test') console.error('[unhandled error]', err);
+    if (process.env.NODE_ENV !== 'test')
+      console.error(JSON.stringify({ event: 'request_failed', requestId: req.id }));
     error = new ApiError(500, 'Something went wrong. Please try again.', 'INTERNAL_ERROR');
   }
 

@@ -1,6 +1,10 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute, PublicOnlyRoute } from './components/layout/RouteGuards';
-import AppLayout, { Preferences } from './components/layout/AppLayout';
+import Preferences from './pages/Preferences';
+import PrivacyPage from './pages/PrivacyPage';
+import TermsPage from './pages/TermsPage';
+import RecoveryPage from './pages/RecoveryPage';
+import AppLayout from './components/layout/AppLayout';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
@@ -10,6 +14,11 @@ import NotFoundPage from './pages/NotFoundPage';
 export default function App() {
   return (
     <Routes>
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/terms" element={<TermsPage />} />
+      <Route path="/forgot" element={<RecoveryPage key="forgot" action="forgot" />} />
+      <Route path="/reset" element={<RecoveryPage key="reset" action="reset" />} />
+      <Route path="/verify" element={<RecoveryPage key="verify" action="verify" />} />
       <Route element={<PublicOnlyRoute />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />

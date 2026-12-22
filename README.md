@@ -1,5 +1,9 @@
 # TaskFlow AI
 
+**Production-readiness branch** | [Readiness and measured limits](docs/PRODUCTION-READINESS.md) | [Deployment and recovery](docs/PRODUCTION-DEPLOYMENT.md) | [Account API](docs/API.md)
+
+The local demo uses synthetic data, temporary storage and mock AI. Browser sessions use an HttpOnly cookie with server-side revocation. Settings includes profile, persistent preferences, export, account deletion and device sign-out. Email recovery requires provider configuration. Policies are owner-review drafts.
+
 **V2** adds a calendar, board, searchable workspace, deadline alerts, analytics and theme settings. Read the [upgrade report](docs/V2-UPGRADE-REPORT.md) for setup, verification and trade-offs. Compare [baseline](docs/before/) and [updated screens](docs/v2/) or watch the [Chromium walkthrough](docs/v2/demo/walkthrough.webm). Read the [final QA assessment](docs/FINAL-QA.md) for verified coverage, development advisories and remaining limitations.
 
 An AI-assisted task and productivity manager. Users organise work into tasks with priorities, deadlines, categories and subtasks, track progress on a live dashboard, and use an AI assistant to draft task descriptions and break large tasks into steps. Every AI suggestion is reviewed by the user before anything is saved.
@@ -95,14 +99,14 @@ TaskFlow AI addresses this with:
 - Responsive layout (sidebar on desktop, drawer on mobile)
 - Accessible forms, keyboard-friendly modal with focus trap, screen-reader labels
 - Toast notifications, loading, empty and error states throughout
-- 133 automated tests (78 server, 55 client) plus selected Chromium workflows
+- 145 automated tests (85 server, 60 client) plus selected Chromium workflows
 
 ## Technology stack
 
 | Layer | Technologies |
 |---|---|
 | Frontend | React 19, Vite 8, React Router 7, Axios, Tailwind CSS 4, Lucide React, React Hot Toast |
-| Backend | Node.js (≥ 20), Express 5, JSON Web Tokens, bcryptjs, Zod 4, Helmet, CORS, express-rate-limit, Morgan |
+| Backend | Node.js (≥ 20), Express 5, JSON Web Tokens, bcryptjs, Zod 4, Helmet, CORS, express-rate-limit |
 | Database | MongoDB with Mongoose 9 (MongoDB Atlas compatible) |
 | AI | Modular AI service: rule-based mock provider (default) and optional Anthropic Claude provider via `@anthropic-ai/sdk` |
 | Testing | Jest, Supertest, mongodb-memory-server, Vitest, React Testing Library, user-event |
@@ -112,12 +116,12 @@ TaskFlow AI addresses this with:
 ## Architecture
 
 ```
-React SPA (Vercel) ──HTTPS + Bearer JWT──▶ Express API (Render) ──▶ MongoDB Atlas
+React SPA (Vercel) ──HTTPS + HttpOnly cookie──▶ Express API (Render) ──▶ MongoDB Atlas
                                                  │
                                                  └──▶ AI service: mock (default) | Anthropic (optional, server-side key)
 ```
 
-The backend is layered: **routes → middleware (rate limit, auth, Zod validation) → controllers → services → Mongoose models**. All database access and the ownership rule live in the services, so every task query is filtered by the user id taken from the verified JWT.
+The backend is layered: **routes → middleware (rate limit, auth, Zod validation) → controllers → services → Mongoose models**. Task services and account routes filter private data by the verified user ID.
 
 Details, including the security model, AI design, frontend state management and test strategy: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -127,7 +131,7 @@ Details, including the security model, AI design, frontend state management and 
 |---|---|---|
 | **Ownership enforced in the service layer**: every task query filters on `{ _id, user }`, with `user` taken from the verified JWT | One place to get right; a controller can't forget the check, and ids sent by the client are never trusted | Services take the user id as an argument everywhere |
 | **404, not 403, for another user's task** | Doesn't reveal that the task id exists | Slightly less specific error for legitimate debugging |
-| **Stateless JWT (Bearer header)** | Simple to scale and to deploy frontend and backend on different domains | Logout is client-side; a token stays valid until it expires (7 days by default) |
+| **Revocable JWT sessions** | Signed browser cookie with an active device ID checked on every request | Requires same-site hosting and a database lookup |
 | **Zod for both env and request validation** | One schema gives parsing, types and readable field errors; bad config fails at startup, not at the first request | Another dependency alongside Mongoose's own validation |
 | **Subtasks embedded in the task document** | Always read and written with their task; one query, atomic updates | Capped at 50 per task; not queryable on their own |
 | **Compound indexes starting with `user`** (`user+createdAt`, `user+deadline`, `user+status`, …) | Every query is scoped to one user, so these serve list, filter, sort and dashboard queries | Extra write cost per index |
@@ -253,13 +257,13 @@ npm --prefix server start      # starts the API with node (NODE_ENV=production i
 | `AUTH_RATE_LIMIT_MAX` | No | `20` | Login/register attempts per IP per 15 minutes |
 | `AI_RATE_LIMIT_MAX` | No | `30` | AI generations per user per 15 minutes |
 
-All variables are validated with Zod at startup; problems are listed and the process exits. The placeholder `JWT_SECRET` from `.env.example` is rejected, so a copied example file can't run with a publicly known secret.
+The backend validates configuration with Zod and stops on invalid required settings. The placeholder `JWT_SECRET` from `.env.example` is rejected, so a copied example file can't run with a publicly known secret.
 
 ### Client (`client/.env`)
 
 | Variable | Required | Description |
 |---|---|---|
-| `VITE_API_URL` | In production | Full API base URL including `/api`, e.g. `https://taskflow-ai-api.onrender.com/api`. Leave empty locally to use the Vite proxy |
+| `VITE_API_URL` | In production | Full API base URL including `/api`, e.g. `https://api.example.com/api`. Leave empty locally to use the Vite proxy |
 
 `VITE_` variables are embedded in the public JavaScript bundle, so never put secrets there.
 
@@ -270,26 +274,26 @@ The app needs one MongoDB database; collections and indexes are created automati
 **MongoDB Atlas (recommended):**
 
 1. Create a free M0 cluster at <https://www.mongodb.com/cloud/atlas>.
-2. Add a database user (Database Access) and allow your IP (Network Access). For Render, allow `0.0.0.0/0` or Render's outbound IPs.
+2. Add a database user (Database Access) and allow your IP (Network Access). Allow only the correct Render outbound ranges.
 3. Copy the driver connection string and add a database name:
    `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/taskflow-ai?retryWrites=true&w=majority`
 4. Set it as `MONGODB_URI` and check `GET /api/health` returns `"database": "connected"`.
 
 Schemas, indexes, the ownership model and local alternatives: [docs/DATABASE.md](docs/DATABASE.md).
 
-> **Status:** Atlas has not been connected for this submission because no Atlas credentials were available during development. The application was developed and tested against a real MongoDB 8 server started by `mongodb-memory-server`; connecting Atlas only requires setting `MONGODB_URI`.
+> **Status:** Atlas has not been connected for this submission because no Atlas credentials were available during development. The application was developed and tested against a real MongoDB 8 server started by `mongodb-memory-server`; hosted staging also requires restricted access, HTTPS origins, secret configuration and a backup plan.
 
 ## API overview
 
-Base path `/api`. Protected routes need `Authorization: Bearer <token>`.
+Base path `/api`. Browser requests use credentials and X-TaskFlow. Non-browser API clients can use Authorization with a bearer token.
 
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
 | GET | `/health` | – | API, database and AI provider status |
-| POST | `/auth/register` | – | Create an account, returns `{ user, token }` |
-| POST | `/auth/login` | – | Log in, returns `{ user, token }` |
+| POST | `/auth/register` | – | Create an account, returns a user and sets the browser session cookie |
+| POST | `/auth/login` | – | Log in, returns a user and sets the browser session cookie |
 | GET | `/auth/me` | ✓ | Current user (session restore) |
-| POST | `/auth/logout` | ✓ | Log out (client discards the token) |
+| POST | `/auth/logout` | ✓ | Log out (revoke the current session) |
 | GET | `/tasks` | ✓ | List with `search`, `status`, `priority`, `category`, `overdue`, `sortBy`, `order`, `page`, `limit` |
 | POST | `/tasks` | ✓ | Create a task |
 | GET | `/tasks/categories` | ✓ | The user's categories |
@@ -323,10 +327,10 @@ Notes on the server test setup:
 
 | Suite | Result |
 |---|---|
-| Server: 10 suites (5 unit, 5 integration) | **78 / 78 passed** |
-| Client: 10 suites | **55 / 55 passed** |
+| Server: 11 suites | **85 / 85 passed** |
+| Client: 12 suites | **60 / 60 passed** |
 | Client lint (oxlint) | 0 errors, 0 warnings |
-| Client production build | Succeeds (435.64 kB JS, 138.10 kB gzipped) |
+| Client production build | Succeeds (452.07 kB JS, 143.24 kB gzipped) |
 
 What the tests cover:
 
@@ -379,40 +383,7 @@ The **AI suggestions** panel on the dashboard works the same way for existing ta
 
 ## Deployment
 
-The repository is prepared for **Render** (API), **Vercel** (frontend) and **MongoDB Atlas** (database). Nothing has been deployed yet; these steps need your accounts.
-
-### 1. Database — MongoDB Atlas
-
-Follow [Database setup](#database-setup) and keep the connection string. Allow access from `0.0.0.0/0` (or Render's IPs).
-
-### 2. Backend — Render
-
-1. Push this repository to GitHub.
-2. In Render: **New → Blueprint**, select the repository. `render.yaml` defines the `taskflow-ai-api` web service (root `server/`, `npm ci --omit=dev`, `npm start`, health check `/api/health`, `NODE_ENV=production`, `TRUST_PROXY=true`, generated `JWT_SECRET`).
-3. When prompted, enter:
-   - `MONGODB_URI`: your Atlas connection string
-   - `CLIENT_URL`: your Vercel URL (you can set a placeholder now and update it after step 3)
-   - `ANTHROPIC_API_KEY`: leave empty unless you switch `AI_PROVIDER` to `anthropic`
-4. Deploy, then open `https://<service>.onrender.com/api/health` and check `"database": "connected"`.
-
-*Manual alternative:* New → Web Service, root directory `server`, build `npm ci --omit=dev`, start `npm start`, health check path `/api/health`, and add the variables from the table above.
-
-> Render's free plan sleeps after inactivity; the first request after a pause can take up to a minute.
-
-### 3. Frontend — Vercel
-
-1. In Vercel: **Add New → Project**, import the repository.
-2. Set **Root Directory** to `client`. The framework preset is Vite; `client/vercel.json` sets the build command, output directory and the SPA rewrite.
-3. Add the environment variable `VITE_API_URL = https://<service>.onrender.com/api`.
-4. Deploy.
-
-### 4. Connect them
-
-Set Render's `CLIENT_URL` to the exact Vercel URL (e.g. `https://taskflow-ai.vercel.app`, no trailing slash; comma-separate several, such as preview URLs) and redeploy the API. Then register an account on the Vercel site to confirm the whole path works.
-
-### CI
-
-`.github/workflows/ci.yml` runs server tests, client lint, client tests and the client build on every push and pull request to `main`.
+Follow [the deployment runbook](docs/PRODUCTION-DEPLOYMENT.md). The frontend needs a same-site API on an HTTPS sibling domain. The hosted email and Atlas flows are unverified. No deployment has been performed.
 
 ## Screenshots
 
@@ -429,17 +400,16 @@ All screenshots were taken from the running application during automated browser
 
 - **Not deployed and Atlas not connected.** Both need account credentials; see [Deployment](#deployment).
 - **Default AI is a mock.** Real generation needs `AI_PROVIDER=anthropic` and an API key; the Anthropic path has not been exercised against the live API.
-- **Stateless JWT logout.** Logging out removes the token from the browser, but the token stays valid until it expires. A deny-list or short-lived access tokens with refresh tokens would close that gap.
-- **Token in `localStorage`.** Simple and works across domains, but readable by injected scripts if an XSS bug existed. See the trade-off notes in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#security-model).
-- **No password reset or email verification.**
+- Browser sign-in requires cookies and same-site hosting. The oldest active session is evicted when an eleventh signs in.
+- Reset and verification are implemented. Real delivery needs a verified sender and provider credentials.
 - **Rate limits are in memory**, per API instance. Multiple instances would need a shared store such as Redis.
 - **Search uses a case-insensitive regex** within the user's own tasks. Fine for personal task lists; very large data sets would benefit from Atlas Search.
-- **Single-user tasks.** No sharing, teams, comments or notifications.
+- **Single-user tasks.** No sharing, teams or comments. Deadline alerts are in-app only.
 - **Development advisories.** The server audit reported 19 moderate findings through Jest and nodemon. The production-only server audit and client audit were clean. See [details](docs/FINAL-QA.md).
 
 ## AI tools used
 
-OpenAI Codex assisted with V2 implementation, test development, browser automation, review and documentation. The original disclosure follows.
+OpenAI Codex assisted with the production-readiness changes and V2 implementation, test development, browser automation, review and documentation. The original disclosure follows.
 
 This project was built with **Claude Code** (Anthropic's coding agent, running the Claude Opus 5.5 model) in VS Code. Working from the assignment brief, it:
 
@@ -458,7 +428,7 @@ All test results in this README come from actual runs. The application's own AI 
 | **Render** / **Vercel** | Hosting for the API and the frontend (configuration included) | No – any Node host and static host will do |
 | **GitHub Actions** | CI: tests, lint and build on every push | No |
 
-No other third-party APIs are called. Icons (Lucide) are bundled into the app and text uses the system font stack, so nothing is loaded from a CDN.
+Configured email workflows also use Resend. Icons (Lucide) are bundled into the app and text uses the system font stack, so nothing is loaded from a CDN.
 
 ## Independent implementation
 

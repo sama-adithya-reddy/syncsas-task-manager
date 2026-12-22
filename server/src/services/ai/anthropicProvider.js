@@ -30,7 +30,11 @@ function mapError(err) {
     return new ApiError(502, 'The AI provider rejected the server credentials.', 'AI_AUTH_FAILED');
   }
   if (err instanceof Anthropic.RateLimitError) {
-    return new ApiError(429, 'The AI provider is rate limiting requests. Please retry shortly.', 'AI_RATE_LIMITED');
+    return new ApiError(
+      429,
+      'The AI provider is rate limiting requests. Please retry shortly.',
+      'AI_RATE_LIMITED',
+    );
   }
   if (err instanceof Anthropic.APIConnectionError) {
     return ApiError.serviceUnavailable('Could not reach the AI provider. Please retry.', 'AI_UNAVAILABLE');
@@ -42,7 +46,7 @@ function mapError(err) {
 }
 
 function createAnthropicProvider({ apiKey, model, client } = {}) {
-  const anthropic = client || new Anthropic({ apiKey, timeout: 60_000, maxRetries: 2 });
+  const anthropic = client || new Anthropic({ apiKey, timeout: 20000, maxRetries: 0 });
 
   async function ask(userPrompt, schema) {
     let response;
@@ -77,7 +81,7 @@ function createAnthropicProvider({ apiKey, model, client } = {}) {
       const out = await ask(
         `${taskDetails(input)}\n\nWrite a clear task description (60-140 words) covering the objective, a suggested approach, and a short definition of done. ` +
           `If a current description exists, improve it rather than ignoring it. Suggestion variant: ${input.variant}.`,
-        DescriptionOutput
+        DescriptionOutput,
       );
       return out.description;
     },
@@ -85,7 +89,7 @@ function createAnthropicProvider({ apiKey, model, client } = {}) {
       const out = await ask(
         `${taskDetails(input)}\n\nBreak this task into exactly ${input.count} concrete, actionable subtasks in a sensible order. ` +
           `Each subtask must start with a verb and be under 12 words. Suggestion variant: ${input.variant}.`,
-        SubtasksOutput
+        SubtasksOutput,
       );
       return out.subtasks;
     },

@@ -1,10 +1,12 @@
 import axios from 'axios';
 
-export const TOKEN_KEY = 'taskflow.token';
+// Non-secret restore marker only. Authentication lives in a host-only HttpOnly cookie.
+localStorage.removeItem('taskflow.token');
+export const TOKEN_KEY = 'taskflow.session-present';
 
 export const tokenStore = {
   get: () => localStorage.getItem(TOKEN_KEY),
-  set: (token) => localStorage.setItem(TOKEN_KEY, token),
+  set: () => localStorage.setItem(TOKEN_KEY, crypto.randomUUID()),
   clear: () => localStorage.removeItem(TOKEN_KEY),
 };
 
@@ -21,18 +23,19 @@ export function resolveApiBaseUrl(raw) {
 
 const api = axios.create({
   baseURL: resolveApiBaseUrl(import.meta.env.VITE_API_URL),
+  withCredentials: true,
   timeout: 30000,
   headers: { 'Content-Type': 'application/json' },
 });
 
 api.interceptors.request.use((config) => {
-  const token = tokenStore.get();
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  config.headers['X-TaskFlow'] = 'browser';
+  config.sessionMarker = tokenStore.get();
   return config;
 });
 
 // When any authenticated request comes back 401 (expired/invalid token),
-// notify the AuthProvider so it can sign the user out everywhere.
+// clear the matching browser session without touching a later login.
 let onUnauthorized = () => {};
 export function setUnauthorizedHandler(handler) {
   onUnauthorized = handler;
@@ -42,11 +45,11 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error.response?.status;
-    const hadToken = Boolean(error.config?.headers?.Authorization);
+    const hadToken = error.config?.sessionMarker && error.config.sessionMarker === tokenStore.get();
     const isAuthAttempt = /\/auth\/(login|register)$/.test(error.config?.url || '');
     if (status === 401 && hadToken && !isAuthAttempt) onUnauthorized();
     return Promise.reject(error);
-  }
+  },
 );
 
 /** Human-readable message from an API/network error. */

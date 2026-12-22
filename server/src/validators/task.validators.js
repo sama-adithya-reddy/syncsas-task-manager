@@ -10,17 +10,15 @@ const subtaskInput = z.object({
 });
 
 // Accepts an ISO date/datetime string, or null/'' to clear the deadline.
-const deadline = z
-  .union([z.string().trim(), z.null()])
-  .transform((val, ctx) => {
-    if (val === null || val === '') return null;
-    const date = new Date(val);
-    if (Number.isNaN(date.getTime())) {
-      ctx.addIssue({ code: 'custom', message: 'Deadline must be a valid date' });
-      return z.NEVER;
-    }
-    return date;
-  });
+const deadline = z.union([z.string().trim(), z.null()]).transform((val, ctx) => {
+  if (val === null || val === '') return null;
+  const date = new Date(val);
+  if (Number.isNaN(date.getTime())) {
+    ctx.addIssue({ code: 'custom', message: 'Deadline must be a valid date' });
+    return z.NEVER;
+  }
+  return date;
+});
 
 const taskFields = {
   title: z.string({ error: 'Title is required' }).trim().min(1, 'Title is required').max(200),
@@ -54,7 +52,10 @@ const csvEnum = (values) =>
     .optional()
     .transform((v, ctx) => {
       if (!v) return undefined;
-      const parts = v.split(',').map((p) => p.trim()).filter(Boolean);
+      const parts = v
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean);
       const bad = parts.filter((p) => !values.includes(p));
       if (bad.length) {
         ctx.addIssue({ code: 'custom', message: `Invalid value(s): ${bad.join(', ')}` });
@@ -70,6 +71,8 @@ const listTasksQuerySchema = z.object({
   status: csvEnum(TASK_STATUSES),
   priority: csvEnum(TASK_PRIORITIES),
   category: z.string().trim().max(50).optional(),
+  from: z.iso.datetime().optional(),
+  before: z.iso.datetime().optional(),
   overdue: z.enum(['true', 'false']).optional(),
   sortBy: z.enum(['createdAt', 'deadline', 'priority', 'title', 'updatedAt']).default('createdAt'),
   order: z.enum(['asc', 'desc']).default('desc'),

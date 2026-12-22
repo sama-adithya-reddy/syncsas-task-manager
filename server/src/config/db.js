@@ -3,8 +3,15 @@ const mongoose = require('mongoose');
 mongoose.set('strictQuery', true);
 
 async function connectDB(uri) {
+  if (process.env.NODE_ENV === 'test' && !/^mongodb:\/\/(127\.0\.0\.1|localhost):\d+\//.test(uri))
+    throw Error('Tests require loopback');
   await mongoose.connect(uri, {
     serverSelectionTimeoutMS: 10000,
+    maxPoolSize: 20,
+    minPoolSize: 0,
+    waitQueueTimeoutMS: 5000,
+    connectTimeoutMS: 10000,
+    socketTimeoutMS: 25000,
     autoIndex: true,
   });
   return mongoose.connection;

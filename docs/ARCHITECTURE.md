@@ -18,13 +18,13 @@ flowchart LR
   DB[(MongoDB Atlas)]
   CL[Anthropic API]
 
-  SPA -- "HTTPS + Bearer JWT" --> MW --> C --> S --> DB
+  SPA -- "HTTPS + HttpOnly cookie" --> MW --> C --> S --> DB
   C --> AI
   AI -. "optional, server-side key" .-> CL
 ```
 
-- **Client**: a single-page React app. It holds no secrets; the only credential it stores is the user's own JWT.
-- **API**: a stateless Express server. Any instance can serve any request, so it can scale horizontally.
+- **Client** React SPA. JavaScript stores a non-secret restore marker. The API host sets the session cookie.
+- **API** Express checks active device IDs in MongoDB. Throttling counters are per process.
 - **Database**: MongoDB, accessed only by the API.
 - **AI provider**: called only by the API. The Anthropic key, if used, never reaches the browser.
 
@@ -81,10 +81,10 @@ Express 5 forwards rejected promises from async handlers to the error handler, s
 | User enumeration | Login gives one message for "no such user" and "wrong password", and compares against a dummy hash when the user doesn't exist so timing is similar. Registration does reveal that an email is taken (409); that is the usual trade-off for a sign-up form. |
 | Transport and headers | Helmet sets HSTS, CSP, `nosniff`, frame protections. `x-powered-by` is disabled. |
 | CORS | Only origins listed in `CLIENT_URL` get CORS headers. |
-| Error leakage | Unknown errors are logged server-side and returned as a generic 500. |
+| Error leakage | Unexpected errors generate a sanitized event with a request ID and returned as a generic 500. |
 | Secrets | `.env` files are git-ignored; startup fails fast if required variables are missing or weak, or if `JWT_SECRET` is still the `.env.example` placeholder. |
 
-**Token storage trade-off.** The client keeps the JWT in `localStorage` and sends it as a Bearer header. That works across the Vercel and Render domains without third-party cookies and isn't exposed to CSRF. The cost is that an XSS bug could read the token. The app mitigates XSS by rendering all user content through React (no `dangerouslySetInnerHTML`). Moving to an `httpOnly`, `SameSite` cookie on a shared parent domain would be the next hardening step.
+**Session choice.** The API checks a signed JWT and its random device ID on each request. Login creates a new ID. Cookie authentication requires X-TaskFlow and an allowed origin for browser mutations. This avoids refresh token handling. Script injection could still make requests as the current user.
 
 ### AI service design
 
@@ -111,7 +111,7 @@ Adding another provider means writing one file with the same interface and one b
 
 ```
 client/src
-├── api/          axios instance (base URL, token header, 401 handling) and typed endpoint helpers
+├── api/          axios instance (base URL, credentialed requests, 401 handling) and typed endpoint helpers
 ├── context/      AuthContext: user, status (loading | authenticated | unauthenticated), login/register/logout
 ├── components/
 │   ├── ui/       Button, Field (Input/Textarea/Select), Modal, ConfirmDialog, Badge, Pagination, States, Spinner
@@ -126,7 +126,7 @@ client/src
 
 ### State
 
-- **Auth**: React context. On load, a saved token is checked with `GET /auth/me` before protected pages render (a spinner shows meanwhile). Any 401 on an authenticated request signs the user out everywhere.
+- **Auth** With a local marker, the context verifies GET /auth/me before rendering. A matching 401 clears this browser session. Logout everywhere revokes every ID on the user.
 - **Task list filters**: kept in the URL query string (`/tasks?status=todo&sort=deadline:asc&page=2`). Filtered views can be bookmarked and shared, the back button works, and the dashboard can link straight to "overdue" or "high priority".
 - **Server data**: fetched per page with plain `useEffect` + Axios. Two race conditions found during browser testing are handled explicitly: responses from superseded list requests are ignored, and filter updates build on the latest *requested* URL rather than the last rendered one (React Router's functional `setSearchParams` would otherwise drop the first of two quick changes). Both have regression tests.
 - **Mutations**: status and subtask toggles update optimistically and roll back if the request fails. Creates, edits and deletes refetch the current page so sorting and filters stay correct.
@@ -157,11 +157,11 @@ Vercel (static SPA, client/)  ──HTTPS──▶  Render web service (server/)
         VITE_API_URL                        CLIENT_URL, MONGODB_URI, JWT_SECRET, AI_PROVIDER
 ```
 
-The SPA is static, so Vercel serves it from its CDN, and `vercel.json` rewrites every path to `index.html` for client-side routing. The API is a single Node web service with a health check at `/api/health`. `TRUST_PROXY=true` makes rate limiting use the real client IP behind Render's proxy.
+The SPA is static, so Vercel serves it from its CDN, and `vercel.json` rewrites every path to `index.html` for client-side routing. The API is a single Node web service with a readiness check at `/api/ready`. `TRUST_PROXY=true` makes rate limiting use the real client IP behind Render's proxy.
 
 ## V2 workspace
 
-AuthProvider owns identity. WorkspaceProvider keys the snapshot by user ID, cancels superseded loads and refreshes on window focus and task mutations. Search, reminders and reports share that snapshot. The task page keeps separate server-filtered results, including all matching pages for board and date views. This preserves list pagination and URL filters. It also adds requests and memory use proportional to task count. A future large-workspace version should move date windows and chart aggregation to indexed server queries.
+AuthProvider owns identity. WorkspaceProvider keys the snapshot by user ID, cancels superseded loads and refreshes on window focus and task mutations. Search, reminders and reports share that snapshot. The task page keeps separate server-filtered results, including all matching pages for board and date views, with calendar requests restricted to the selected local month. This preserves list pagination and URL filters. It also adds requests and memory use proportional to task count. A future large-workspace version should move remaining date windows and chart aggregation to indexed server queries.
 
 React handles state changes. CSS handles transitions, motion preferences and chart entrances. Board grips use pointer capture with keyboard and status controls as alternatives. See [V2 verification](V2-UPGRADE-REPORT.md).
 ## Final motion and keyboard refinements

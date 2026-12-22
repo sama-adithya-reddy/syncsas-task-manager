@@ -41,7 +41,7 @@ describe('protected routes', () => {
     expect(screen.queryByText('Secret dashboard')).not.toBeInTheDocument();
   });
 
-  test('restores an existing session from the stored token', async () => {
+  test('restores an existing session with a session marker', async () => {
     localStorage.setItem(TOKEN_KEY, 'stored-token');
     authApi.me.mockResolvedValue({ user: { id: 'u1', name: 'Ada', email: 'ada@example.com' } });
     render(<App route="/dashboard" />);
@@ -49,7 +49,7 @@ describe('protected routes', () => {
     expect(authApi.me).toHaveBeenCalledTimes(1);
   });
 
-  test('clears an invalid stored token and shows login', async () => {
+  test('clears an invalid session marker and shows login', async () => {
     localStorage.setItem(TOKEN_KEY, 'expired-token');
     authApi.me.mockRejectedValue({ response: { status: 401 } });
     render(<App route="/dashboard" />);
@@ -68,9 +68,12 @@ describe('login page', () => {
     expect(authApi.login).not.toHaveBeenCalled();
   });
 
-  test('logs in, stores the token and goes to the dashboard', async () => {
+  test('logs in, stores only a non-secret marker and goes to the dashboard', async () => {
     const user = userEvent.setup();
-    authApi.login.mockResolvedValue({ token: 'jwt-123', user: { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' } });
+    authApi.login.mockResolvedValue({
+      token: 'jwt-123',
+      user: { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' },
+    });
     render(<App route="/login" />);
     await user.type(await screen.findByLabelText('Email'), 'ada@example.com');
     await user.type(screen.getByLabelText('Password'), 'Password123');
@@ -78,12 +81,15 @@ describe('login page', () => {
 
     expect(await screen.findByText('Secret dashboard')).toBeInTheDocument();
     expect(authApi.login).toHaveBeenCalledWith({ email: 'ada@example.com', password: 'Password123' });
-    expect(localStorage.getItem(TOKEN_KEY)).toBe('jwt-123');
+    expect(localStorage.getItem(TOKEN_KEY)).toBeTruthy();
+    expect(JSON.stringify(localStorage)).not.toContain('jwt-123');
   });
 
   test('shows the server error on failed login', async () => {
     const user = userEvent.setup();
-    authApi.login.mockRejectedValue({ response: { status: 401, data: { error: { message: 'Invalid email or password' } } } });
+    authApi.login.mockRejectedValue({
+      response: { status: 401, data: { error: { message: 'Invalid email or password' } } },
+    });
     render(<App route="/login" />);
     await user.type(await screen.findByLabelText('Email'), 'ada@example.com');
     await user.type(screen.getByLabelText('Password'), 'wrong');
@@ -95,17 +101,23 @@ describe('login page', () => {
 describe('register validation', () => {
   test('explains the byte limit for multibyte passwords', () => {
     const password = 'A1' + '\u00e9'.repeat(36);
-    expect(validateRegister({ name: 'Ada', email: 'a@b.co', password, confirmPassword: password }).password)
-      .toMatch(/72 UTF-8 bytes/);
+    expect(
+      validateRegister({ name: 'Ada', email: 'a@b.co', password, confirmPassword: password }).password,
+    ).toMatch(/72 UTF-8 bytes/);
   });
   test('requires matching, sufficiently strong passwords', () => {
-    expect(validateRegister({ name: 'Ada', email: 'a@b.co', password: 'Password1', confirmPassword: 'Password1' })).toEqual({});
+    expect(
+      validateRegister({ name: 'Ada', email: 'a@b.co', password: 'Password1', confirmPassword: 'Password1' }),
+    ).toEqual({});
     expect(validateRegister({ name: 'A', email: 'bad', password: 'short', confirmPassword: 'x' })).toMatchObject({
       name: expect.any(String),
       email: expect.any(String),
       password: expect.any(String),
       confirmPassword: 'Passwords do not match',
     });
-    expect(validateRegister({ name: 'Ada', email: 'a@b.co', password: 'nonumbers', confirmPassword: 'nonumbers' }).password).toMatch(/letter and a number/);
+    expect(
+      validateRegister({ name: 'Ada', email: 'a@b.co', password: 'nonumbers', confirmPassword: 'nonumbers' })
+        .password,
+    ).toMatch(/letter and a number/);
   });
 });

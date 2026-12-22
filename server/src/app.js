@@ -1,7 +1,8 @@
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
-const morgan = require('morgan');
+const { randomUUID } = require('node:crypto');
+const { rateLimit } = require('express-rate-limit');
 const { loadEnv } = require('./config/env');
 const apiRoutes = require('./routes');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
@@ -18,6 +19,28 @@ function createApp() {
   if (env.TRUST_PROXY) app.set('trust proxy', 1); // Render/Vercel sit behind one proxy
 
   app.use(helmet());
+  app.use((req, res, next) => {
+    const started = performance.now();
+    req.id = randomUUID();
+    res.set({ 'X-Request-ID': req.id, 'Cache-Control': 'no-store' });
+    if (env.NODE_ENV !== 'test')
+      res.on('finish', () =>
+        console.log(
+          JSON.stringify({
+            event: 'http',
+            requestId: req.id,
+            method: req.method,
+            route: req.route?.path || 'unmatched',
+            status: res.statusCode,
+            durationMs: Math.round(performance.now() - started),
+          }),
+        ),
+      );
+    const origin = req.get('Origin');
+    if (origin && !env.CLIENT_ORIGINS.includes(origin) && !['GET', 'HEAD', 'OPTIONS'].includes(req.method))
+      return res.status(403).json({ success: false, error: { code: 'ORIGIN', message: 'Origin denied' } });
+    next();
+  });
   app.use(
     cors({
       origin(origin, callback) {
@@ -26,13 +49,25 @@ function createApp() {
         return callback(null, false);
       },
       methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization'],
+      credentials: true,
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-TaskFlow'],
       maxAge: 600,
-    })
+    }),
   );
-  app.use(express.json({ limit: '100kb' }));
-  if (env.NODE_ENV === 'development') app.use(morgan('dev'));
 
+  app.use(
+    '/api',
+    rateLimit({
+      windowMs: 60000,
+      limit: env.API_RATE_LIMIT_MAX,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      message: { success: false, error: { code: 'RATE_LIMITED', message: 'Please retry later.' } },
+      skip: (req) => ['/health', '/ready'].includes(req.path),
+    }),
+  );
+
+  app.use(express.json({ limit: '100kb' }));
   app.get('/', (_req, res) => res.json({ success: true, data: { name: 'TaskFlow AI API', docs: '/api/health' } }));
   app.use('/api', apiRoutes());
 

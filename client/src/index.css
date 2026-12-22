@@ -245,6 +245,8 @@ select {
   }
   & .text-brand-600,
   & .text-brand-700,
+  & .nav-row[aria-current],
+  & .nav-row.selected,
   & .text-brand-800 {
     color: #b6bcff;
   }

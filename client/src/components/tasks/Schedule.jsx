@@ -1,10 +1,8 @@
-﻿import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { toDateInputValue as day, formatDate, isOverdue } from '../../utils/format';
 import Button from '../ui/Button';
 
-export default function Schedule({ tasks, create, renderItem }) {
-  const [selected, pick] = useState(() => new Date());
+export default function Schedule({ tasks, create, renderItem, selected, pick }) {
   const year = selected.getFullYear(),
     month = selected.getMonth();
   const first = new Date(year, month, 1);

@@ -1,5 +1,7 @@
-﻿import { useEffect, useState } from 'react';
-import { Link, Outlet, useOutletContext, useLocation, useNavigate } from 'react-router-dom';
+﻿import api, { getErrorMessage } from '../../api/client';
+import toast from 'react-hot-toast';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   ListChecks,
@@ -118,40 +120,46 @@ function Palette({ tasks, go, toggle, loading, error }) {
   );
 }
 
-export function Preferences() {
-  const { user } = useAuth();
-  const { theme, changeTheme, compact, changeWidth } = useOutletContext();
-  return (
-    <section className="card max-w-xl space-y-6 p-6">
-      <h1 className="text-xl font-semibold">Settings</h1>
-      <div className="break-words">
-        {user.name}
-        <p className="text-sm text-slate-500">{user.email}</p>
-      </div>
-      <label className="field-label">
-        Appearance
-        <select className="field-input mt-2" value={theme} onChange={(e) => changeTheme(e.target.value)}>
-          <option value="system">Use device theme</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-        </select>
-      </label>
-      <label className="flex items-center gap-3 text-sm">
-        <input type="checkbox" checked={compact} onChange={() => changeWidth(!compact)} /> Collapse desktop sidebar
-      </label>
-      <AiModeBadge />
-    </section>
-  );
-}
-
 export default function AppLayout() {
-  const { user, logout } = useAuth();
+  const { user, logout, setUser } = useAuth();
   const { tasks, loading, error } = useWorkspace();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [panel, open] = useState('');
-  const [compact, changeWidth] = usePreference('tf.compact', false);
-  const [theme, saveTheme] = usePreference('tf.theme', 'system');
+  const theme = user.preferences?.theme ?? 'system';
+  const compact = user.preferences?.compact ?? false;
+  const writes = useRef(Promise.resolve());
+  const session = useRef(null);
+  useLayoutEffect(() => {
+    session.current = new AbortController();
+    return () => session.current.abort();
+  }, []);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('tf.theme', JSON.stringify(theme));
+    } catch {
+      /* Device storage unavailable */
+    }
+  }, [theme]);
+  // Keep partial writes in order so a slow response cannot overwrite a newer choice.
+  function updateProfile(changes) {
+    const { signal } = session.current;
+    writes.current = writes.current.then(async () => {
+      if (signal.aborted) return false;
+      try {
+        const response = await api.patch('/auth/profile', changes, { signal });
+        if (signal.aborted) return false;
+        setUser(response.data.data.user);
+        return true;
+      } catch (error) {
+        if (!signal.aborted) toast.error(getErrorMessage(error));
+        return false;
+      }
+    });
+    return writes.current;
+  }
+  const changeWidth = (compact) => updateProfile({ preferences: { compact } });
   const [read, mark] = usePreference('tf.read.' + user.id, []);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -169,8 +177,7 @@ export default function AppLayout() {
     };
   }, []);
   function changeTheme(next) {
-    saveTheme(next);
-    document.documentElement.dataset.theme = next;
+    return updateProfile({ preferences: { theme: next } });
   }
   function toggle() {
     changeTheme(getComputedStyle(document.documentElement).colorScheme === 'dark' ? 'light' : 'dark');
@@ -312,7 +319,7 @@ export default function AppLayout() {
           </button>
         </header>
         <main key={pathname} className="enter mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-          <Outlet context={{ theme, changeTheme, compact, changeWidth }} />
+          <Outlet context={{ theme, changeTheme, compact, changeWidth, updateProfile }} />
         </main>
       </div>
       <Modal

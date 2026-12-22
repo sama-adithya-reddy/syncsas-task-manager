@@ -1,9 +1,9 @@
 const jwt = require('jsonwebtoken');
 const { loadEnv } = require('../config/env');
 
-function signToken(userId) {
+function signToken(userId, jti) {
   const env = loadEnv();
-  return jwt.sign({ sub: String(userId) }, env.JWT_SECRET, {
+  return jwt.sign({ sub: String(userId), jti }, env.JWT_SECRET, {
     expiresIn: env.JWT_EXPIRES_IN,
     algorithm: 'HS256',
   });

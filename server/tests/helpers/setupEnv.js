@@ -1,3 +1,6 @@
+delete process.env.MONGODB_URI;
+delete process.env.RESEND_API_KEY;
+delete process.env.EMAIL_FROM;
 // Runs before each test file: deterministic test configuration.
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'test-secret-that-is-definitely-longer-than-32-chars';

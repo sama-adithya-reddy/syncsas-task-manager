@@ -7,24 +7,30 @@ async function start() {
   try {
     env = loadEnv();
   } catch (err) {
-    console.error(err.message);
+    console.error('Configuration invalid. Check required settings and allowed origins.');
     console.error('Copy server/.env.example to server/.env and fill in the values.');
     process.exit(1);
   }
 
   try {
     await connectDB(env.MONGODB_URI);
-    console.log('MongoDB connected');
+    console.log(JSON.stringify({ event: 'database_connected' }));
   } catch (err) {
-    console.error(`MongoDB connection failed: ${err.message}`);
+    console.error(JSON.stringify({ event: 'db_connect_failed' }));
     process.exit(1);
   }
 
   const app = createApp();
   const server = app.listen(env.PORT, () => {
-    console.log(`API listening on http://localhost:${env.PORT} (${env.NODE_ENV}, AI provider: ${env.AI_PROVIDER})`);
+    console.log(
+      `API listening on http://localhost:${env.PORT} (${env.NODE_ENV}, AI provider: ${env.AI_PROVIDER})`,
+    );
   });
 
+  server.requestTimeout = 30000;
+  server.headersTimeout = 15000;
+  for (const event of ['disconnected', 'reconnected', 'error'])
+    require('mongoose').connection.on(event, () => console.log(JSON.stringify({ event: 'database_' + event })));
   const shutdown = (signal) => {
     console.log(`${signal} received, shutting down`);
     server.close(async () => {

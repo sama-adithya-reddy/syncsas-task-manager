@@ -57,6 +57,11 @@ export default function TasksPage() {
   const { refresh, tasks: workspaceTasks } = useWorkspace();
   const details = workspaceTasks.find((t) => t.id === params.get('task'));
   const calendar = pathname === '/calendar';
+  const [selected, pick] = useState(() => new Date());
+  const monthStart = calendar ? new Date(selected.getFullYear(), selected.getMonth(), 1).toISOString() : undefined;
+  const monthEnd = calendar
+    ? new Date(selected.getFullYear(), selected.getMonth() + 1, 1).toISOString()
+    : undefined;
   const board = params.get('view') === 'board';
   const merged = board || pathname !== '/tasks';
   const [today, setToday] = useState(() => day(new Date()));
@@ -123,6 +128,7 @@ export default function TasksPage() {
       const [sortBy, order] = filters.sort.split(':');
       try {
         const query = {
+          ...(calendar ? { from: monthStart, before: monthEnd } : {}),
           search: filters.q,
           status: filters.status,
           priority: filters.priority,
@@ -162,7 +168,7 @@ export default function TasksPage() {
         setStatus('error');
       }
     },
-    [filters, updateParams, merged, pathname, calendar, today],
+    [filters, updateParams, merged, pathname, calendar, today, monthStart, monthEnd],
   );
 
   const fetchCategories = useCallback(() => {
@@ -272,7 +278,9 @@ export default function TasksPage() {
       </div>
     );
   } else if (calendar) {
-    content = <Schedule tasks={data.tasks} renderItem={renderItem} create={create} />;
+    content = (
+      <Schedule selected={selected} pick={pick} tasks={data.tasks} renderItem={renderItem} create={create} />
+    );
   } else if (board && data.tasks.length) {
     content = <Board tasks={data.tasks} busy={busyIds} move={handleUpdate} renderItem={renderItem} />;
   } else if (data.tasks.length === 0) {

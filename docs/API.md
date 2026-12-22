@@ -1,6 +1,6 @@
 # API Reference
 
-Base URL: `http://localhost:5000/api` locally, or `https://<your-render-service>.onrender.com/api` in production.
+Base URL: `http://localhost:5000/api` locally, or `https://api.example.com/api` in production.
 
 All request and response bodies are JSON.
 
@@ -8,13 +8,35 @@ All request and response bodies are JSON.
 
 ### Authentication
 
-Protected endpoints need a JWT in the `Authorization` header:
+The SPA sends X-TaskFlow with value browser and credentials enabled. Registration and login return the user and a host-only HttpOnly SameSite=Lax cookie, Secure in production. Use same-site sibling HTTPS hosts and an exact CLIENT_URL allowlist. Examples below showing a token are for non-browser clients without that header. Such clients use:
 
 ```
 Authorization: Bearer <token>
 ```
 
 You get a token from `POST /auth/register` or `POST /auth/login`. Tokens are signed with HS256 and expire after `JWT_EXPIRES_IN` (default `7d`). The server reads the user id from the verified token only; a user id in a request body or query string is never used for ownership.
+
+### Account and production extensions
+
+All paths below are relative to /api. JSON write bodies reject unsupported account fields. Every response includes X-Request-ID and Cache-Control no-store. Browser credentials are required for protected routes. Programmatic clients can use the existing Bearer contract. Neither session IDs nor hashed challenge tokens appear in the user representation.
+
+| Method and route | Access | Body and effect |
+|---|---|---|
+| GET /ready | Public | 200 when connected, otherwise 503 |
+| GET /auth/options | Public | data.emailEnabled indicates configuration only |
+| PATCH /auth/profile | Protected | name and/or preferences with theme (system, light, dark), compact and allowAI. Returns data.user |
+| POST /auth/password | Protected | currentPassword and password. Ends all sessions and invalidates reset links |
+| POST /auth/logout-all | Protected | Revokes every device |
+| GET /auth/export | Protected | JSON attachment with data.user and data.tasks |
+| DELETE /auth/account | Protected | currentPassword and confirmation equal to DELETE. Removes account and tasks |
+| POST /auth/forgot | Public | email. Same 202 for registered and unknown addresses when configured |
+| POST /auth/reset | Public | token and password. Single use. Ends all sessions |
+| POST /auth/verification | Protected | Sends verification to the current address |
+| POST /auth/verify | Public | Single-use token. Sets emailVerified |
+
+Links expire in 30 minutes. Requesting email while disabled returns 503. Invalid or expired links return 400. Incorrect current password returns 403. Live AI requires preferences.allowAI, otherwise 403. Mock mode does not require external sharing. General limits apply before JSON parsing and additional authentication and AI limits apply to sensitive endpoints. Busy password workers can return 503.
+
+GET /tasks also accepts optional UTC ISO timestamps from (inclusive) and before (exclusive). Calendar converts local month boundaries to UTC. Deadline filtering and user ownership are applied together. Production health omits AI model information.
 
 ### Response shape
 
@@ -129,7 +151,7 @@ Returns `{ "user": { ... } }` for the token's user. The client calls this on pag
 
 ### `POST /auth/logout` (protected)
 
-Returns `200`. JWTs are stateless, so logging out means the client deletes its token; the endpoint exists so revocation can be added later without changing the client.
+Returns 200, revokes the current device ID and clears its cookie.
 
 ---
 
