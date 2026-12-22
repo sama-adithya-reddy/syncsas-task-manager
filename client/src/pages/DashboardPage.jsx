@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, CircleDashed, ClipboardList, Layers, Plus, Sparkles, Timer } from 'lucide-react';
+﻿import { useCallback, useEffect, useState } from 'react';
+import { useWorkspace } from '../hooks/useWorkspace';
+import { ActivityChart, Categories, FocusList } from '../components/dashboard/Insights';
+import { Link, useLocation } from 'react-router-dom';
+import { AlertTriangle, CheckCircle2, ClipboardList, Layers, Plus, Sparkles, Timer } from 'lucide-react';
 import { dashboardApi } from '../api';
 import { getErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -13,7 +15,7 @@ import AiPlannerPanel from '../components/dashboard/AiPlannerPanel';
 
 function Panel({ title, action, children, className = '' }) {
   return (
-    <section className={`card p-5 ${className}`}>
+    <section className={`card min-w-0 p-5 ${className}`}>
       <div className="mb-4 flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
         {action}
@@ -26,8 +28,8 @@ function Panel({ title, action, children, className = '' }) {
 function DashboardSkeleton() {
   return (
     <div className="space-y-6" aria-label="Loading dashboard">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        {[0, 1, 2, 3, 4].map((i) => (
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
           <div key={i} className="card space-y-3 p-5">
             <Skeleton className="h-4 w-20" />
             <Skeleton className="h-8 w-12" />
@@ -43,13 +45,20 @@ function DashboardSkeleton() {
 }
 
 const newTaskLink = (
-  <Link to="/tasks?new=1" className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-medium text-white shadow-sm hover:bg-brand-700">
+  <Link
+    to="/tasks?new=1"
+    className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-medium text-white shadow-sm hover:bg-brand-700"
+  >
     <Plus className="h-4 w-4" aria-hidden="true" /> New task
   </Link>
 );
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const workspace = useWorkspace();
+  const { pathname } = useLocation();
+  const home = pathname === '/dashboard' || pathname === '/';
+  const categories = pathname === '/categories';
   const [stats, setStats] = useState(null);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
@@ -66,7 +75,8 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    load();
+    const timer = setTimeout(load, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   // Background refresh after a change made on this page; keeps the current view on failure.
@@ -78,16 +88,20 @@ export default function DashboardPage() {
     }
   }, []);
 
+  const [date] = useState(() => new Date());
   const firstName = user?.name?.split(' ')[0] || '';
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="insight-header flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            {greeting()}, {firstName}
+            {home ? greeting() + ', ' + firstName : categories ? 'Categories' : 'Analytics'}
           </h1>
-          <p className="mt-1 text-sm text-slate-500">Here&apos;s where your work stands today.</p>
+          <p className="mt-1 text-sm text-slate-500">
+            {date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+            {stats && stats.total > 0 && ` · ${stats.pending} open · ${stats.dueThisWeek} due in the next 7 days`}
+          </p>
         </div>
         {newTaskLink}
       </div>
@@ -107,7 +121,10 @@ export default function DashboardPage() {
             title="Your dashboard is empty"
             description="Create a task to start tracking progress. Statistics here are calculated from your own tasks."
             action={
-              <Link to="/tasks?new=1" className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50">
+              <Link
+                to="/tasks?new=1"
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+              >
                 <Plus className="h-4 w-4" aria-hidden="true" /> Create your first task
               </Link>
             }
@@ -117,117 +134,160 @@ export default function DashboardPage() {
 
       {status === 'ready' && stats.total > 0 && (
         <>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-            <StatTile label="Total tasks" value={stats.total} icon={Layers} accent="bg-brand-50 text-brand-600" to="/tasks" />
-            <StatTile label="Completed" value={stats.completed} icon={CheckCircle2} accent="bg-emerald-50 text-emerald-600" to="/tasks?status=completed" />
-            <StatTile label="In progress" value={stats.inProgress} icon={Timer} accent="bg-blue-50 text-blue-600" to="/tasks?status=in_progress" />
-            <StatTile label="Pending" value={stats.pending} icon={CircleDashed} accent="bg-amber-50 text-amber-700" hint="To do + in progress" to="/tasks?status=todo,in_progress" />
-            <StatTile
-              label="Overdue"
-              className="col-span-2 lg:col-span-1"
-              value={stats.overdue}
-              icon={AlertTriangle}
-              accent={stats.overdue ? 'bg-red-50 text-red-600' : 'bg-slate-100 text-slate-500'}
-              hint={stats.overdue ? 'Past deadline, not completed' : 'Nothing overdue'}
-              to="/tasks?overdue=true&sort=deadline:asc"
-            />
-          </div>
+          {!categories && (
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <StatTile
+                label="Total tasks"
+                value={stats.total}
+                icon={Layers}
+                accent="bg-brand-50 text-brand-600"
+                hint={`${stats.pending} open`}
+                to="/tasks"
+              />
+              <StatTile
+                label="Completed"
+                value={stats.completed}
+                icon={CheckCircle2}
+                accent="bg-emerald-50 text-emerald-600"
+                hint={`${stats.completionRate}% of all tasks`}
+                to="/tasks?status=completed"
+              />
+              <StatTile
+                label="In progress"
+                value={stats.inProgress}
+                icon={Timer}
+                accent="bg-blue-50 text-blue-600"
+                hint={`${stats.todo} still to start`}
+                to="/tasks?status=in_progress"
+              />
+              <StatTile
+                label="Overdue"
+                value={stats.overdue}
+                icon={AlertTriangle}
+                accent="bg-red-50 text-red-600"
+                hint={stats.overdue ? 'Review deadlines' : 'All caught up'}
+                to="/tasks?overdue=true&sort=deadline:asc"
+              />
+            </div>
+          )}
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Panel title="Completion">
-              <div className="flex items-baseline gap-2">
-                <span className="text-5xl font-semibold tabular-nums tracking-tight text-slate-900">{stats.completionRate}%</span>
-                <span className="text-sm text-slate-500">complete</span>
+          {workspace.error ? (
+            <ErrorState message={workspace.error} onRetry={workspace.refresh} />
+          ) : workspace.loading && !workspace.tasks.length ? (
+            <Skeleton className="h-60" />
+          ) : categories ? (
+            <Categories tasks={workspace.tasks} />
+          ) : (
+            <>
+              <div className="grid gap-4 xl:grid-cols-[3fr_2fr]">
+                <ActivityChart tasks={workspace.tasks} />
+                <Panel
+                  title="Overall progress"
+                  action={
+                    <Link className="text-xs font-medium text-brand-600" to="/tasks?status=todo,in_progress">
+                      View open tasks
+                    </Link>
+                  }
+                >
+                  <div className="mb-5 flex items-center gap-5">
+                    <div
+                      role="progressbar"
+                      aria-label="Completion"
+                      aria-valuenow={stats.completionRate}
+                      className="relative grid size-28 shrink-0 place-items-center text-2xl font-semibold text-slate-900"
+                    >
+                      <svg
+                        viewBox="0 0 100 100"
+                        aria-hidden="true"
+                        className="absolute inset-0 -rotate-90"
+                        fill="none"
+                        strokeWidth="9"
+                      >
+                        <circle cx="50" cy="50" r="44" className="stroke-slate-100" />
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r="44"
+                          pathLength="100"
+                          strokeDasharray="100"
+                          strokeDashoffset={100 - stats.completionRate}
+                          strokeLinecap="round"
+                          className="insight-ring stroke-emerald-600"
+                        />
+                      </svg>
+                      {stats.completionRate}%
+                    </div>
+                    <div className="text-sm text-slate-600">
+                      <p className="font-semibold text-slate-900">
+                        {stats.completed} of {stats.total} done
+                      </p>
+                      <p className="mt-1">
+                        {stats.overdue
+                          ? 'Reschedule overdue work first.'
+                          : stats.pending
+                            ? 'Start with the nearest deadline.'
+                            : 'All tasks complete.'}
+                      </p>
+                    </div>
+                  </div>
+                  <StatusBreakdown breakdown={stats.statusBreakdown} total={stats.total} />
+                </Panel>
               </div>
-              <div
-                className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-slate-100"
-                role="progressbar"
-                aria-label="Completion"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={stats.completionRate}
-              >
-                <div className="h-full rounded-full bg-emerald-600 transition-[width]" style={{ width: `${stats.completionRate}%` }} />
-              </div>
-              <p className="mt-3 text-sm text-slate-500">
-                {stats.completed} of {stats.total} tasks done
-                {stats.dueThisWeek > 0 && ` · ${stats.dueThisWeek} due in the next 7 days`}
-              </p>
-              {stats.aiGenerated > 0 && (
-                <p className="mt-4 flex items-center gap-1.5 text-xs text-slate-500">
-                  <Sparkles className="h-3.5 w-3.5 text-violet-600" aria-hidden="true" /> {stats.aiGenerated} task{stats.aiGenerated === 1 ? '' : 's'} planned with AI
-                </p>
-              )}
-            </Panel>
-
-            <Panel title="Status breakdown" className="lg:col-span-2">
-              <StatusBreakdown breakdown={stats.statusBreakdown} total={stats.total} />
-              <div className="mt-6 border-t border-slate-100 pt-4">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Open tasks by priority</h3>
-                <dl className="mt-2 grid grid-cols-3 gap-3">
-                  {[
-                    ['high', 'High'],
-                    ['medium', 'Medium'],
-                    ['low', 'Low'],
-                  ].map(([key, label]) => (
-                    <Link key={key} to={`/tasks?priority=${key}`} className="rounded-lg border border-slate-200 px-3 py-2 hover:bg-slate-50">
-                      <dt className="text-xs text-slate-500">{label}</dt>
-                      <dd className="text-lg font-semibold tabular-nums text-slate-900">{stats.openByPriority[key]}</dd>
+              <div className="grid gap-4 lg:grid-cols-2">
+                {home && <FocusList tasks={workspace.tasks} />}
+                <Panel title="Open tasks by priority">
+                  {['high', 'medium', 'low'].map((key) => (
+                    <Link
+                      key={key}
+                      to={`/tasks?priority=${key}&status=todo,in_progress`}
+                      className="flex items-center gap-3 rounded-lg py-3 text-sm capitalize text-slate-700 hover:bg-slate-50"
+                    >
+                      <span className="w-16">{key}</span>
+                      <span className="h-2 flex-1 rounded-full bg-slate-100">
+                        <span
+                          className="insight-progress block h-full rounded-full bg-brand-600"
+                          style={{ width: (100 * stats.openByPriority[key]) / (stats.pending || 1) + '%' }}
+                        />
+                      </span>
+                      {stats.openByPriority[key]}
                     </Link>
                   ))}
-                </dl>
+                  {stats.aiGenerated > 0 && (
+                    <p className="mt-3 flex items-center gap-2 text-xs text-slate-500">
+                      <Sparkles size={15} /> Planned with AI · {stats.aiGenerated}
+                    </p>
+                  )}
+                </Panel>
+                {!home && <Categories tasks={workspace.tasks} />}
               </div>
-            </Panel>
-          </div>
-
-          <AiPlannerPanel onTaskUpdated={refresh} />
-
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Panel
-              title="Upcoming deadlines"
-              action={
-                <Link to="/tasks?sort=deadline:asc" className="text-xs font-medium text-brand-600 hover:text-brand-700">
-                  View all
-                </Link>
-              }
-            >
-              <DeadlineList tasks={stats.upcomingDeadlines} emptyText="No upcoming deadlines." />
-            </Panel>
-            <Panel
-              title="Overdue"
-              action={
-                stats.overdue > 0 && (
-                  <Link to="/tasks?overdue=true&sort=deadline:asc" className="text-xs font-medium text-brand-600 hover:text-brand-700">
-                    View all ({stats.overdue})
+            </>
+          )}
+          {!categories && (
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Panel
+                title="Upcoming deadlines"
+                action={
+                  <Link className="text-xs font-medium text-brand-600" to="/tasks?sort=deadline:asc">
+                    View all
                   </Link>
-                )
-              }
-            >
-              <DeadlineList tasks={stats.overdueTasks} emptyText="You're all caught up." overdue />
-            </Panel>
-            <Panel title="Top categories">
-              <ul className="space-y-3">
-                {stats.categories.map((c) => {
-                  const pct = c.total ? Math.round((c.completed / c.total) * 100) : 0;
-                  return (
-                    <li key={c.name}>
-                      <Link to={`/tasks?category=${encodeURIComponent(c.name)}`} className="block rounded-md hover:bg-slate-50">
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="truncate font-medium text-slate-700">{c.name}</span>
-                          <span className="shrink-0 tabular-nums text-slate-500">
-                            {c.completed}/{c.total}
-                          </span>
-                        </div>
-                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-                          <div className="h-full rounded-full bg-brand-600" style={{ width: `${pct}%` }} />
-                        </div>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </Panel>
-          </div>
+                }
+              >
+                <DeadlineList tasks={stats.upcomingDeadlines} emptyText="No upcoming deadlines." />
+              </Panel>
+              <Panel
+                title="Overdue"
+                action={
+                  <Link className="text-xs font-medium text-brand-600" to="/tasks?overdue=true&sort=deadline:asc">
+                    View all
+                  </Link>
+                }
+              >
+                <DeadlineList tasks={stats.overdueTasks} emptyText="You're all caught up." />
+              </Panel>
+            </div>
+          )}
+          {home && <AiPlannerPanel onTaskUpdated={() => Promise.all([refresh(), workspace.refresh()])} />}
+          {home && !workspace.error && workspace.tasks.length > 0 && <Categories tasks={workspace.tasks} />}
         </>
       )}
     </div>

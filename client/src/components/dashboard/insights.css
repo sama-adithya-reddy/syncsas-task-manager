@@ -1,0 +1,63 @@
+@media (prefers-reduced-motion: no-preference) {
+  main.enter:has(.insight-header) {
+    animation: none;
+  }
+  .insight-tile,
+  .insight-row,
+  .insight-header {
+    animation: insight-in 240ms cubic-bezier(.2,.75,.3,1) backwards;
+  }
+  .insight-tile:nth-child(2),
+  .insight-row:nth-child(2) {
+    animation-delay: 40ms;
+  }
+  .insight-tile:nth-child(3),
+  .insight-row:nth-child(3) {
+    animation-delay: 80ms;
+  }
+  .insight-tile:nth-child(4),
+  .insight-row:nth-child(4) {
+    animation-delay: 120ms;
+  }
+  .insight-tile:hover {
+    transform: translateY(-2px);
+  }
+  .insight-tile:active {
+    transform: scale(0.985);
+  }
+  .insight-bar {
+    transform-origin: bottom;
+    transition: height 260ms ease-out;
+    animation: insight-grow 380ms ease-out backwards;
+  }
+  .insight-progress {
+    transform-origin: left;
+    transition: width 260ms ease-out;
+    animation: insight-fill 380ms ease-out backwards;
+  }
+  .insight-ring {
+    animation: insight-ring 480ms ease-out backwards;
+    transition: stroke-dashoffset 300ms;
+  }
+}
+@keyframes insight-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes insight-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes insight-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes insight-ring {
+  from {
+    stroke-dashoffset: 100;
+  }
+}

@@ -7,19 +7,7 @@ import { Input } from '../components/ui/Field';
 import Button from '../components/ui/Button';
 import AuthLayout from './AuthLayout';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-export function validateRegister({ name, email, password, confirmPassword }) {
-  const errors = {};
-  if (name.trim().length < 2) errors.name = 'Name must be at least 2 characters';
-  if (!email.trim()) errors.email = 'Email is required';
-  else if (!EMAIL_RE.test(email.trim())) errors.email = 'Please enter a valid email address';
-  if (password.length < 8) errors.password = 'Password must be at least 8 characters';
-  else if (new TextEncoder().encode(password).length > 72) errors.password = 'Password must be at most 72 characters';
-  else if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) errors.password = 'Password must contain a letter and a number';
-  if (confirmPassword !== password) errors.confirmPassword = 'Passwords do not match';
-  return errors;
-}
+import { validateRegister } from '../utils/credentials';
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -30,12 +18,19 @@ export default function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const update = (field) => (e) => {
-    setForm((f) => ({ ...f, [field]: e.target.value }));
-    setErrors((er) => ({ ...er, [field]: undefined }));
+    const next = { ...form, [field]: e.target.value };
+    setForm(next);
+    const found = validateRegister(next);
+    setErrors((er) => ({
+      ...er,
+      [field]: found[field],
+      ...(field === 'password' && next.confirmPassword ? { confirmPassword: found.confirmPassword } : {}),
+    }));
   };
 
   async function onSubmit(e) {
     e.preventDefault();
+    if (submitting) return;
     setFormError('');
     const found = validateRegister(form);
     setErrors(found);
@@ -69,12 +64,30 @@ export default function RegisterPage() {
     >
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         {formError && (
-          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+          <div
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"
+          >
             {formError}
           </div>
         )}
-        <Input label="Full name" autoComplete="name" value={form.name} onChange={update('name')} error={errors.name} placeholder="Ada Lovelace" />
-        <Input label="Email" type="email" autoComplete="email" value={form.email} onChange={update('email')} error={errors.email} placeholder="you@example.com" />
+        <Input
+          label="Full name"
+          autoComplete="name"
+          value={form.name}
+          onChange={update('name')}
+          error={errors.name}
+          placeholder="Ada Lovelace"
+        />
+        <Input
+          label="Email"
+          type="email"
+          autoComplete="email"
+          value={form.email}
+          onChange={update('email')}
+          error={errors.email}
+          placeholder="you@example.com"
+        />
         <Input
           label="Password"
           type="password"

@@ -2,10 +2,10 @@ import { describe, expect, test, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { AuthProvider } from '../context/AuthContext';
+import { AuthProvider } from '../context/AuthProvider';
 import { ProtectedRoute, PublicOnlyRoute } from '../components/layout/RouteGuards';
 import LoginPage from '../pages/LoginPage';
-import { validateRegister } from '../pages/RegisterPage';
+import { validateRegister } from '../utils/credentials';
 import { authApi } from '../api';
 import { TOKEN_KEY } from '../api/client';
 
@@ -93,6 +93,11 @@ describe('login page', () => {
 });
 
 describe('register validation', () => {
+  test('explains the byte limit for multibyte passwords', () => {
+    const password = 'A1' + '\u00e9'.repeat(36);
+    expect(validateRegister({ name: 'Ada', email: 'a@b.co', password, confirmPassword: password }).password)
+      .toMatch(/72 UTF-8 bytes/);
+  });
   test('requires matching, sufficiently strong passwords', () => {
     expect(validateRegister({ name: 'Ada', email: 'a@b.co', password: 'Password1', confirmPassword: 'Password1' })).toEqual({});
     expect(validateRegister({ name: 'A', email: 'bad', password: 'short', confirmPassword: 'x' })).toMatchObject({

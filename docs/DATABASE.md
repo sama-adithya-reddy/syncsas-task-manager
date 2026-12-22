@@ -86,3 +86,14 @@ The API exits at startup with a clear message if `MONGODB_URI` is missing or the
 ## Tests
 
 Integration tests (`server/tests/integration`) start a fresh in-memory MongoDB per test file, create the real indexes, and clear all collections between tests. No external database is needed to run `npm test`.
+
+## V2 storage
+
+No schema, index or migration changes. Charts count existing tasks by createdAt and latest completedAt. Deleted records and previous completions cannot be recovered from this model. Theme and sidebar preferences live in browser storage. Dismissals use tf.read.<user id> and stay on that device.
+## Final local persistence verification
+
+The normal API starts with npm.cmd run dev:server and reads server/.env. For a local, persistent development instance, start a loopback-only MongoDB service with its own data directory. Set MONGODB_URI=mongodb://127.0.0.1:27017/taskflow-ai-dev in the ignored server/.env, provide a private randomly generated JWT_SECRET of at least 32 characters, and use AI_PROVIDER=mock. Use PORT=5089 with the V2 walkthrough proxy. Never use production credentials here.
+
+The running demo uses dev:server:memory. That script overrides MONGODB_URI with a generated local address. It keeps data through browser reloads but discards it on shutdown. The automated test suites create separate databases.
+
+Run node server/scripts/check-persistence.js after dependency installation to verify disk persistence. It creates a fresh directory, starts a local WiredTiger process, writes a probe through the application connection helper, stops the process, starts a second instance against that directory, reads the probe and removes only its own temporary directory. This verifies restart behavior without consulting the configured database. It does not validate an installed service, backup recovery or hosted storage.

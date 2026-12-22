@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { tasksApi } from '../../api';
 import { getErrorMessage, getFieldErrors } from '../../api/client';
@@ -7,7 +7,8 @@ import { fromDateInputValue, toDateInputValue } from '../../utils/format';
 import Modal from '../ui/Modal';
 import Button from '../ui/Button';
 import { Input, Select, Textarea } from '../ui/Field';
-import SubtaskEditor, { newSubtask } from './SubtaskEditor';
+import { newSubtask } from './subtask';
+import SubtaskEditor from './SubtaskEditor';
 import AiAssistant from '../ai/AiAssistant';
 
 function initialForm(task) {
@@ -27,9 +28,23 @@ function initialForm(task) {
  * Create (task = null) or edit a task. Calls onSaved(savedTask) on success.
  * The parent mounts this only while open, so form state starts fresh each time.
  */
-export default function TaskFormModal({ open, task, categories = [], onClose, onSaved }) {
+export default function TaskFormModal({ open, task, initialDate = '', categories = [], onClose, onSaved }) {
   const isEdit = Boolean(task);
-  const [form, setForm] = useState(() => initialForm(task));
+  const [initial] = useState(() => ({ ...initialForm(task), ...(!task && { deadline: initialDate }) }));
+  const [form, setForm] = useState(initial);
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const close = () => {
+    if (!dirty || window.confirm('Discard unsaved task changes?')) onClose();
+  };
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
@@ -41,6 +56,7 @@ export default function TaskFormModal({ open, task, categories = [], onClose, on
 
   async function onSubmit(e) {
     e.preventDefault();
+    if (saving) return;
     const title = form.title.trim();
     if (!title) {
       setErrors({ title: 'Title is required' });
@@ -76,14 +92,18 @@ export default function TaskFormModal({ open, task, categories = [], onClose, on
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={close}
       closeDisabled={saving}
       size="xl"
       title={isEdit ? 'Edit task' : 'New task'}
-      description={isEdit ? 'Update the details of this task.' : 'Add the details, or let the AI assistant draft them for you.'}
+      description={
+        isEdit
+          ? 'Update the details of this task.'
+          : 'Add the details, or let the AI assistant draft them for you.'
+      }
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
+          <Button variant="secondary" onClick={close} disabled={saving}>
             Cancel
           </Button>
           <Button type="submit" form="task-form" loading={saving}>
@@ -92,22 +112,76 @@ export default function TaskFormModal({ open, task, categories = [], onClose, on
         </>
       }
     >
-      <form id="task-form" onSubmit={onSubmit} noValidate className="grid gap-6 lg:grid-cols-5">
+      <form
+        id="task-form"
+        onKeyDown={(e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            e.currentTarget.requestSubmit();
+          }
+        }}
+        onSubmit={onSubmit}
+        noValidate
+        className="grid gap-6 lg:grid-cols-5"
+      >
         <div className="space-y-4 lg:col-span-3">
-          <Input label="Title" required value={form.title} onChange={set('title')} error={errors.title} maxLength={200} placeholder="e.g. Prepare Q3 sales report" data-autofocus />
-          <Textarea label="Description" value={form.description} onChange={set('description')} error={errors.description} rows={5} maxLength={5000} placeholder="What needs to be done?" />
+          <Input
+            label="Title"
+            required
+            value={form.title}
+            onChange={set('title')}
+            error={errors.title}
+            maxLength={200}
+            placeholder="e.g. Prepare Q3 sales report"
+            data-autofocus
+          />
+          <Textarea
+            label="Description"
+            value={form.description}
+            onChange={set('description')}
+            error={errors.description}
+            rows={5}
+            maxLength={5000}
+            placeholder="What needs to be done?"
+          />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Select label="Status" value={form.status} onChange={set('status')} options={STATUSES} error={errors.status} />
-            <Select label="Priority" value={form.priority} onChange={set('priority')} options={PRIORITIES} error={errors.priority} />
+            <Select
+              label="Status"
+              value={form.status}
+              onChange={set('status')}
+              options={STATUSES}
+              error={errors.status}
+            />
+            <Select
+              label="Priority"
+              value={form.priority}
+              onChange={set('priority')}
+              options={PRIORITIES}
+              error={errors.priority}
+            />
             <div>
-              <Input label="Category" value={form.category} onChange={set('category')} error={errors.category} list="category-options" maxLength={50} placeholder="General" />
+              <Input
+                label="Category"
+                value={form.category}
+                onChange={set('category')}
+                error={errors.category}
+                list="category-options"
+                maxLength={50}
+                placeholder="General"
+              />
               <datalist id="category-options">
                 {categories.map((c) => (
                   <option key={c} value={c} />
                 ))}
               </datalist>
             </div>
-            <Input label="Deadline" type="date" value={form.deadline} onChange={set('deadline')} error={errors.deadline} />
+            <Input
+              label="Deadline"
+              type="date"
+              value={form.deadline}
+              onChange={set('deadline')}
+              error={errors.deadline}
+            />
           </div>
           <SubtaskEditor subtasks={form.subtasks} onChange={set('subtasks')} />
         </div>

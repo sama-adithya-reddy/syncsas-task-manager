@@ -158,3 +158,14 @@ Vercel (static SPA, client/)  ──HTTPS──▶  Render web service (server/)
 ```
 
 The SPA is static, so Vercel serves it from its CDN, and `vercel.json` rewrites every path to `index.html` for client-side routing. The API is a single Node web service with a health check at `/api/health`. `TRUST_PROXY=true` makes rate limiting use the real client IP behind Render's proxy.
+
+## V2 workspace
+
+AuthProvider owns identity. WorkspaceProvider keys the snapshot by user ID, cancels superseded loads and refreshes on window focus and task mutations. Search, reminders and reports share that snapshot. The task page keeps separate server-filtered results, including all matching pages for board and date views. This preserves list pagination and URL filters. It also adds requests and memory use proportional to task count. A future large-workspace version should move date windows and chart aggregation to indexed server queries.
+
+React handles state changes. CSS handles transitions, motion preferences and chart entrances. Board grips use pointer capture with keyboard and status controls as alternatives. See [V2 verification](V2-UPGRADE-REPORT.md).
+## Final motion and keyboard refinements
+
+Board handles use pointer capture and a damped spring updated on animation frames. React updates only when the target column changes during pointer movement. The board compares previous and current card bounds to animate a move or rollback. The status selector and keyboard controls remain available. Reduced motion skips spring effects. Counters respond to preference changes during playback.
+
+Modal focus restoration runs independently of a short inert exit copy. Palette Enter consumes its default action so returning focus cannot activate an unrelated control. Authentication validation lives in utils/credentials.js. AuthProvider and the auth context are separate modules for Fast Refresh.

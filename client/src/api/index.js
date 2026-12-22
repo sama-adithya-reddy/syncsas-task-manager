@@ -15,8 +15,8 @@ function cleanParams(params = {}) {
 }
 
 export const tasksApi = {
-  list: (params) =>
-    api.get('/tasks', { params: cleanParams(params) }).then((res) => ({
+  list: (params, signal) =>
+    api.get('/tasks', { params: cleanParams(params), signal }).then((res) => ({
       tasks: res.data.data,
       pagination: res.data.meta.pagination,
     })),
@@ -33,6 +33,6 @@ export const dashboardApi = {
 
 export const aiApi = {
   status: () => api.get('/ai/status').then(data),
-  description: (body) => api.post('/ai/description', body).then(data),
-  subtasks: (body) => api.post('/ai/subtasks', body).then(data),
+  description: (body, signal) => api.post('/ai/description', body, { signal }).then(data),
+  subtasks: (body, signal) => api.post('/ai/subtasks', body, { signal }).then(data),
 };

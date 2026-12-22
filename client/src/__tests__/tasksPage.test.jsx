@@ -15,7 +15,15 @@ vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: v
 
 const page = (tasks, extra = {}) => ({
   tasks,
-  pagination: { page: 1, limit: 10, total: tasks.length, totalPages: 1, hasNextPage: false, hasPrevPage: false, ...extra },
+  pagination: {
+    page: 1,
+    limit: 10,
+    total: tasks.length,
+    totalPages: 1,
+    hasNextPage: false,
+    hasPrevPage: false,
+    ...extra,
+  },
 });
 
 function LocationProbe() {
@@ -37,7 +45,7 @@ function renderPage(route = '/tasks') {
           }
         />
       </Routes>
-    </MemoryRouter>
+    </MemoryRouter>,
   );
 }
 
@@ -47,8 +55,19 @@ beforeEach(() => {
 });
 
 describe('TasksPage', () => {
+  test('quick creation closes and clears the shortcut without dropping filters', async () => {
+    tasksApi.list.mockResolvedValue(page([]));
+    renderPage('/tasks?new=1&priority=high');
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: /close dialog/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByTestId('location').textContent).toBe('?priority=high');
+  });
+
   test('lists tasks returned by the API', async () => {
-    tasksApi.list.mockResolvedValue(page([sampleTask(), sampleTask({ id: 't2', title: 'Buy milk', priority: 'low' })]));
+    tasksApi.list.mockResolvedValue(
+      page([sampleTask(), sampleTask({ id: 't2', title: 'Buy milk', priority: 'low' })]),
+    );
     renderPage();
     expect(await screen.findByText('Write report')).toBeInTheDocument();
     expect(screen.getByText('Buy milk')).toBeInTheDocument();
@@ -94,7 +113,9 @@ describe('TasksPage', () => {
     await screen.findByText('Write report');
     await user.selectOptions(screen.getByLabelText('Filter by priority'), 'low');
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('?priority=low'));
-    await waitFor(() => expect(tasksApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ priority: 'low', page: 1 })));
+    await waitFor(() =>
+      expect(tasksApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ priority: 'low', page: 1 })),
+    );
   });
 
   test('two filter changes in quick succession are both kept', async () => {
@@ -119,7 +140,9 @@ describe('TasksPage', () => {
       globalThis.IS_REACT_ACT_ENVIRONMENT = prevActEnv;
     }
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('?category=Home'));
-    await waitFor(() => expect(tasksApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ priority: '', category: 'Home' })));
+    await waitFor(() =>
+      expect(tasksApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ priority: '', category: 'Home' })),
+    );
   });
 
   test('search is debounced into the query', async () => {
@@ -128,7 +151,9 @@ describe('TasksPage', () => {
     renderPage();
     await screen.findByText('Write report');
     await user.type(screen.getByLabelText('Search tasks'), 'report');
-    await waitFor(() => expect(tasksApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'report' })));
+    await waitFor(() =>
+      expect(tasksApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'report' })),
+    );
   });
 
   test('ignores a slow response from a superseded filter request', async () => {
@@ -217,4 +242,27 @@ describe('TaskItem', () => {
       ],
     });
   });
+});
+test('board keyboard move rolls back after a failed patch', async () => {
+  tasksApi.list.mockResolvedValue(page([sampleTask()]));
+  let reject;
+  tasksApi.update.mockImplementationOnce(
+    () =>
+      new Promise((_, r) => {
+        reject = r;
+      }),
+  );
+  const user = userEvent.setup();
+  renderPage('/tasks?view=board');
+  const grip = await screen.findByRole('button', { name: 'Move Write report' });
+  grip.focus();
+  await user.keyboard('[Space][ArrowRight][Space]');
+  expect(tasksApi.update).toHaveBeenCalledWith('t1', { status: 'in_progress' });
+  expect(
+    within(screen.getByRole('region', { name: 'In Progress' })).getByText('Write report'),
+  ).toBeInTheDocument();
+  reject(new Error('Offline'));
+  expect(
+    await within(screen.getByRole('region', { name: 'To Do' })).findByText('Write report'),
+  ).toBeInTheDocument();
 });

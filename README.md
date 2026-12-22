@@ -1,10 +1,12 @@
 # TaskFlow AI
 
+**V2** adds a calendar, board, searchable workspace, deadline alerts, analytics and theme settings. Read the [upgrade report](docs/V2-UPGRADE-REPORT.md) for setup, verification and trade-offs. Compare [baseline](docs/before/) and [updated screens](docs/v2/) or watch the [Chromium walkthrough](docs/v2/demo/walkthrough.webm). Read the [final QA assessment](docs/FINAL-QA.md) for verified coverage, development advisories and remaining limitations.
+
 An AI-assisted task and productivity manager. Users organise work into tasks with priorities, deadlines, categories and subtasks, track progress on a live dashboard, and use an AI assistant to draft task descriptions and break large tasks into steps. Every AI suggestion is reviewed by the user before anything is saved.
 
 Built as the practical assignment for the **Graduate Software Engineer Trainee – Full-Stack & AI Engineering** role at **SyncSaS Technologies**.
 
-> **SyncSaS Technologies GitHub organization:** `https://github.com/syncsas`
+> **SyncSaS Technologies GitHub organization (unverified):** `https://github.com/syncsas`
 >
 > **Live demo:** not deployed yet. See [Deployment](#deployment) for the steps.
 >
@@ -93,7 +95,7 @@ TaskFlow AI addresses this with:
 - Responsive layout (sidebar on desktop, drawer on mobile)
 - Accessible forms, keyboard-friendly modal with focus trap, screen-reader labels
 - Toast notifications, loading, empty and error states throughout
-- 117 automated tests (78 server, 39 client); full user journey verified in a real browser
+- 133 automated tests (78 server, 55 client) plus selected Chromium workflows
 
 ## Technology stack
 
@@ -322,9 +324,9 @@ Notes on the server test setup:
 | Suite | Result |
 |---|---|
 | Server: 10 suites (5 unit, 5 integration) | **78 / 78 passed** |
-| Client: 4 suites | **39 / 39 passed** |
-| Client lint (oxlint) | 0 errors, 9 style warnings |
-| Client production build | Succeeds (≈ 402 KB JS, ≈ 128 KB gzipped) |
+| Client: 10 suites | **55 / 55 passed** |
+| Client lint (oxlint) | 0 errors, 0 warnings |
+| Client production build | Succeeds (435.64 kB JS, 138.10 kB gzipped) |
 
 What the tests cover:
 
@@ -433,9 +435,11 @@ All screenshots were taken from the running application during automated browser
 - **Rate limits are in memory**, per API instance. Multiple instances would need a shared store such as Redis.
 - **Search uses a case-insensitive regex** within the user's own tasks. Fine for personal task lists; very large data sets would benefit from Atlas Search.
 - **Single-user tasks.** No sharing, teams, comments or notifications.
-- **Dev-only advisory.** `npm audit` reports a moderate advisory in Jest's transitive `glob` dependency (development only, not deployed). The suggested fix downgrades Jest, so it was left as is. Production dependencies report 0 vulnerabilities.
+- **Development advisories.** The server audit reported 19 moderate findings through Jest and nodemon. The production-only server audit and client audit were clean. See [details](docs/FINAL-QA.md).
 
 ## AI tools used
+
+OpenAI Codex assisted with V2 implementation, test development, browser automation, review and documentation. The original disclosure follows.
 
 This project was built with **Claude Code** (Anthropic's coding agent, running the Claude Opus 5.5 model) in VS Code. Working from the assignment brief, it:
 
@@ -476,7 +480,7 @@ This project was written from scratch for this assignment. It is not a copy of a
 | Architecture and technical decisions | ☑ [Architecture](#architecture), [Key technical decisions](#key-technical-decisions), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | AI tools and external APIs used | ☑ [AI tools used](#ai-tools-used), [External APIs and services](#external-apis-and-services) |
 | Independent implementation confirmation | ☐ Candidate to complete in [Independent implementation](#independent-implementation) |
-| SyncSaS Technologies GitHub organization link | ☐ Placeholder at the top – official URL not yet known |
+| SyncSaS Technologies GitHub organization link | ☐ Existing link requires verification – official URL not yet known |
 
 ## License
 

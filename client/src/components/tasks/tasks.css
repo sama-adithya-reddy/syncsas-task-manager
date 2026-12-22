@@ -1,0 +1,60 @@
+﻿@media (prefers-reduced-motion: no-preference) {
+  @keyframes tf-pop {
+    from {
+      opacity: 0.3;
+      transform: translateY(5px) scale(0.985);
+    }
+    72% {
+      transform: scale(1.008);
+    }
+  }
+  @keyframes tf-check {
+    from {
+      transform: scale(0.5) rotate(-20deg);
+    }
+    65% {
+      transform: scale(1.2);
+    }
+  }
+  @keyframes tf-draw {
+    from { stroke-dashoffset: 20; }
+  }
+  .tf-item[aria-busy] .tf-complete path {
+    stroke-dasharray: 20;
+    animation: tf-draw 220ms ease-out;
+  }
+  @keyframes tf-breathe {
+    from { opacity: 0.62; transform: scale(0.92); }
+    to { opacity: 1; transform: scale(1.08); }
+  }
+  @keyframes tf-shine {
+    to {
+      box-shadow: 0 0 0 3px var(--color-brand-100);
+    }
+  }
+  .tf-pop,
+  .tf-item:not([data-column] .tf-item),
+  .tf-item ul,
+  [data-testid^='suggestion-'] {
+    animation: tf-pop 220ms ease-out;
+  }
+  .tf-item [aria-pressed='true'] {
+    transform: scale(1.08);
+  }
+  .tf-item:has([aria-pressed='true']) {
+    box-shadow: 0 6px 18px #4f46e52a;
+    outline: 1px solid var(--color-brand-500);
+  }
+  .tf-item[aria-busy] .tf-complete {
+    animation: tf-check 270ms ease-out;
+  }
+  .tf-item .bg-emerald-500 {
+    transition: width 250ms ease;
+  }
+  section:has(#ai-assistant-heading):has([aria-label='Generating suggestion']) {
+    animation: tf-shine 0.8s ease-in-out infinite alternate;
+  }
+  section:has([aria-label='Generating suggestion']) .lucide-sparkles {
+    animation: tf-breathe 0.8s ease-in-out infinite alternate;
+  }
+}

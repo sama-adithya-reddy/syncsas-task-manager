@@ -1,4 +1,5 @@
-import { STATUS_DOT } from '../ui/Badge';
+const STATUS_DOT = { todo: 'bg-amber-600', in_progress: 'bg-blue-600', completed: 'bg-emerald-600' };
+
 import { STATUSES } from '../../utils/constants';
 
 /**
@@ -13,7 +14,7 @@ export default function StatusBreakdown({ breakdown, total }) {
 
   return (
     <div>
-      <div className="flex h-3 w-full gap-[2px] overflow-hidden rounded-full bg-slate-100" role="img" aria-label={rows.map((r) => `${r.label}: ${r.count}`).join(', ')}>
+      <div className="insight-progress flex h-3 w-full gap-[2px] overflow-hidden rounded-full bg-slate-100" role="img" aria-label={rows.map((r) => `${r.label}: ${r.count}`).join(', ')}>
         {total > 0 &&
           rows
             .filter((r) => r.count > 0)

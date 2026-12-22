@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import Board from '../components/tasks/Board';
+import Schedule from '../components/tasks/Schedule';
+import Modal from '../components/ui/Modal';
+import { useWorkspace } from '../hooks/useWorkspace';
+import { toDateInputValue as day, formatDate } from '../utils/format';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { ClipboardList, Plus, SearchX } from 'lucide-react';
+import { ClipboardList, Columns3, List, Plus, SearchX } from 'lucide-react';
 import { tasksApi } from '../api';
 import { getErrorMessage } from '../api/client';
 import { useDebounce } from '../hooks/useDebounce';
@@ -48,6 +53,17 @@ function TaskListSkeleton() {
 
 export default function TasksPage() {
   const [params, setParams] = useSearchParams();
+  const { pathname } = useLocation();
+  const { refresh, tasks: workspaceTasks } = useWorkspace();
+  const details = workspaceTasks.find((t) => t.id === params.get('task'));
+  const calendar = pathname === '/calendar';
+  const board = params.get('view') === 'board';
+  const merged = board || pathname !== '/tasks';
+  const [today, setToday] = useState(() => day(new Date()));
+  useEffect(() => {
+    const timer = setInterval(() => setToday(day(new Date())), 15000);
+    return () => clearInterval(timer);
+  }, []);
   const filters = useMemo(() => readFilters(params), [params]);
 
   const [searchInput, setSearchInput] = useState(filters.q);
@@ -78,14 +94,15 @@ export default function TasksPage() {
     (changes, { resetPage = true } = {}) => {
       const next = new URLSearchParams(pendingParams.current);
       Object.entries(changes).forEach(([k, v]) => {
-        if (v === '' || v === null || v === undefined || v === false || (k === 'sort' && v === DEFAULT_SORT)) next.delete(k);
+        if (v === '' || v === null || v === undefined || v === false || (k === 'sort' && v === DEFAULT_SORT))
+          next.delete(k);
         else next.set(k, String(v));
       });
       if (resetPage) next.delete('page');
       pendingParams.current = next;
       setParams(next, { replace: true });
     },
-    [setParams]
+    [setParams],
   );
 
   // Push the debounced search box into the URL.
@@ -93,13 +110,11 @@ export default function TasksPage() {
     if (debouncedSearch.trim() !== filters.q) updateParams({ q: debouncedSearch.trim() });
   }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // "New task" shortcut from the dashboard: /tasks?new=1
-  useEffect(() => {
-    if (params.get('new') === '1') {
-      setFormState({ open: true, task: null });
-      updateParams({ new: '' }, { resetPage: false });
-    }
-  }, [params, updateParams]);
+  const quickCreate = params.get('new') === '1';
+  function closeForm() {
+    if (quickCreate) updateParams({ new: '' }, { resetPage: false });
+    setFormState({ open: false, task: null });
+  }
 
   const fetchTasks = useCallback(
     async ({ silent = false } = {}) => {
@@ -107,7 +122,7 @@ export default function TasksPage() {
       if (!silent) setStatus('loading');
       const [sortBy, order] = filters.sort.split(':');
       try {
-        const result = await tasksApi.list({
+        const query = {
           search: filters.q,
           status: filters.status,
           priority: filters.priority,
@@ -116,11 +131,26 @@ export default function TasksPage() {
           sortBy,
           order,
           page: filters.page,
-          limit: filters.limit,
-        });
+          limit: merged ? 100 : filters.limit,
+        };
+        if (merged) query.page = 1;
+        const result = await tasksApi.list(query);
+        if (merged) {
+          const tasks = [...result.tasks];
+          for (let i = 2; i <= result.pagination.totalPages; i++) {
+            if (requestId !== latestRequest.current) return;
+            tasks.push(...(await tasksApi.list({ ...query, page: i })).tasks);
+          }
+          result.tasks = tasks.filter((t) => {
+            if (pathname === '/today') return day(t.deadline) === today;
+            if (pathname === '/upcoming') return day(t.deadline) > today && t.status !== 'completed';
+            return !calendar || t.deadline;
+          });
+          result.pagination = { ...result.pagination, total: result.tasks.length };
+        }
         if (requestId !== latestRequest.current) return;
         // If the current page became empty (e.g. after deleting), step back.
-        if (result.tasks.length === 0 && filters.page > 1 && result.pagination.total > 0) {
+        if (!merged && result.tasks.length === 0 && filters.page > 1 && result.pagination.total > 0) {
           updateParams({ page: result.pagination.totalPages }, { resetPage: false });
           return;
         }
@@ -132,7 +162,7 @@ export default function TasksPage() {
         setStatus('error');
       }
     },
-    [filters, updateParams]
+    [filters, updateParams, merged, pathname, calendar, today],
   );
 
   const fetchCategories = useCallback(() => {
@@ -143,7 +173,10 @@ export default function TasksPage() {
   }, []);
 
   useEffect(() => {
-    fetchTasks();
+    const timer = setTimeout(fetchTasks, 0);
+    return () => {
+      clearTimeout(timer);
+    };
   }, [fetchTasks]);
 
   useEffect(() => {
@@ -158,7 +191,8 @@ export default function TasksPage() {
       return next;
     });
 
-  const replaceTask = (next) => setData((d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === next.id ? next : t)) }));
+  const replaceTask = (next) =>
+    setData((d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === next.id ? next : t)) }));
 
   // Optimistic: show the change immediately, then reconcile with the server
   // response (or roll back if the request fails).
@@ -168,6 +202,7 @@ export default function TasksPage() {
     try {
       const updated = await tasksApi.update(task.id, changes);
       replaceTask(updated);
+      refresh();
       if (changes.status) {
         toast.success(changes.status === 'completed' ? 'Task completed' : 'Status updated');
         // Re-query so filters/sorting stay accurate (e.g. a status filter is active).
@@ -186,6 +221,7 @@ export default function TasksPage() {
     setDeleting(true);
     try {
       await tasksApi.remove(toDelete.id);
+      refresh();
       toast.success('Task deleted');
       setToDelete(null);
       fetchTasks({ silent: true });
@@ -198,17 +234,34 @@ export default function TasksPage() {
   }
 
   function handleSaved() {
-    setFormState({ open: false, task: null });
+    refresh();
+    closeForm();
     fetchTasks({ silent: true });
     fetchCategories();
   }
 
-  const hasActiveFilters = Boolean(filters.q || filters.status || filters.priority || filters.category || filters.overdue);
+  const hasActiveFilters = Boolean(
+    filters.q || filters.status || filters.priority || filters.category || filters.overdue,
+  );
   const clearFilters = () => {
     setSearchInput('');
     updateParams({ q: '', status: '', priority: '', category: '', overdue: '' });
   };
 
+  const create = (date) => setFormState({ open: true, task: null, date });
+  const edit = (task) => setFormState({ open: true, task });
+  const renderItem = (task, handle) => (
+    <TaskItem
+      key={task.id}
+      task={task}
+      handle={handle}
+      busy={busyIds.has(task.id)}
+      onOpen={() => updateParams({ task: task.id }, { resetPage: false })}
+      onUpdate={handleUpdate}
+      onEdit={edit}
+      onDelete={setToDelete}
+    />
+  );
   let content;
   if (status === 'loading') {
     content = <TaskListSkeleton />;
@@ -218,6 +271,10 @@ export default function TasksPage() {
         <ErrorState title="Couldn't load your tasks" message={error} onRetry={() => fetchTasks()} />
       </div>
     );
+  } else if (calendar) {
+    content = <Schedule tasks={data.tasks} renderItem={renderItem} create={create} />;
+  } else if (board && data.tasks.length) {
+    content = <Board tasks={data.tasks} busy={busyIds} move={handleUpdate} renderItem={renderItem} />;
   } else if (data.tasks.length === 0) {
     content = (
       <div className="card">
@@ -235,7 +292,13 @@ export default function TasksPage() {
         ) : (
           <EmptyState
             icon={ClipboardList}
-            title="No tasks yet"
+            title={
+              pathname === '/today'
+                ? 'Nothing due today'
+                : pathname === '/upcoming'
+                  ? 'No upcoming tasks'
+                  : 'No tasks yet'
+            }
             description="Create your first task. The AI assistant can help you write a description and break it into steps."
             action={
               <Button onClick={() => setFormState({ open: true, task: null })}>
@@ -249,16 +312,7 @@ export default function TasksPage() {
   } else {
     content = (
       <ul className="space-y-3" aria-label="Tasks">
-        {data.tasks.map((task) => (
-          <TaskItem
-            key={task.id}
-            task={task}
-            busy={busyIds.has(task.id)}
-            onUpdate={handleUpdate}
-            onEdit={(t) => setFormState({ open: true, task: t })}
-            onDelete={setToDelete}
-          />
-        ))}
+        {data.tasks.map((task) => renderItem(task))}
       </ul>
     );
   }
@@ -267,9 +321,13 @@ export default function TasksPage() {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Tasks</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            {{ '/today': 'Today', '/upcoming': 'Upcoming', '/calendar': 'Calendar' }[pathname] || 'My tasks'}
+          </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {data.pagination && status === 'ready' ? `${data.pagination.total} ${hasActiveFilters ? 'matching' : 'total'} task${data.pagination.total === 1 ? '' : 's'}` : 'Manage and track your work.'}
+            {data.pagination && status === 'ready'
+              ? `${data.pagination.total} ${hasActiveFilters ? 'matching' : 'total'} task${data.pagination.total === 1 ? '' : 's'}`
+              : 'Manage and track your work.'}
           </p>
         </div>
         <Button onClick={() => setFormState({ open: true, task: null })}>
@@ -277,6 +335,24 @@ export default function TasksPage() {
         </Button>
       </div>
 
+      {!calendar && (
+        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+          {[
+            [false, List, 'List'],
+            [true, Columns3, 'Board'],
+          ].map(([value, Icon, label]) => (
+            <button
+              key={label}
+              aria-pressed={value === board}
+              className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-slate-600 aria-pressed:bg-brand-50 aria-pressed:text-brand-700"
+              onClick={() => updateParams({ view: value ? 'board' : '' })}
+            >
+              <Icon size={16} />
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <TaskFilters
         filters={filters}
         searchInput={searchInput}
@@ -287,16 +363,51 @@ export default function TasksPage() {
         hasActiveFilters={hasActiveFilters}
       />
 
+      {details && (
+        <Modal
+          open
+          size="drawer"
+          title="Task details"
+          onClose={() => updateParams({ task: '' }, { resetPage: false })}
+          footer={
+            <Button
+              onClick={() => {
+                updateParams({ task: '' }, { resetPage: false });
+                edit(details);
+              }}
+            >
+              Edit task
+            </Button>
+          }
+        >
+          <h3 className="mb-3 text-xl font-semibold break-words">{details.title}</h3>
+          <p className="text-sm text-slate-500 break-words">
+            {details.category} · {details.priority} priority · {details.status.replace('_', ' ')} ·{' '}
+            {formatDate(details.deadline) || 'No deadline'}
+          </p>
+          <p className="my-6 whitespace-pre-wrap break-words">{details.description}</p>
+          {details.subtasks.map((s) => (
+            <p key={s.id} className="mb-2 break-words">
+              {s.completed ? 'Done' : 'To do'} · {s.title}
+            </p>
+          ))}
+        </Modal>
+      )}
       {content}
 
-      {status === 'ready' && data.pagination?.total > 0 && (
+      {!merged && status === 'ready' && data.pagination?.total > 0 && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <Pagination pagination={data.pagination} onPageChange={(page) => updateParams({ page }, { resetPage: false })} />
+          <Pagination
+            pagination={data.pagination}
+            onPageChange={(page) => updateParams({ page }, { resetPage: false })}
+          />
           <label className="flex items-center gap-2 text-sm text-slate-500">
             Per page
             <select
               value={filters.limit}
-              onChange={(e) => updateParams({ limit: Number(e.target.value) === PAGE_SIZES[0] ? '' : e.target.value })}
+              onChange={(e) =>
+                updateParams({ limit: Number(e.target.value) === PAGE_SIZES[0] ? '' : e.target.value })
+              }
               className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-sm"
             >
               {PAGE_SIZES.map((n) => (
@@ -309,20 +420,23 @@ export default function TasksPage() {
         </div>
       )}
 
-      {formState.open && (
+      {(quickCreate || formState.open) && (
         <TaskFormModal
           open
-        task={formState.task}
-        categories={categories}
-        onClose={() => setFormState({ open: false, task: null })}
-        onSaved={handleSaved}
+          task={formState.task}
+          initialDate={formState.date || (pathname === '/today' ? today : '')}
+          categories={categories}
+          onClose={closeForm}
+          onSaved={handleSaved}
         />
       )}
 
       <ConfirmDialog
         open={Boolean(toDelete)}
         title="Delete task?"
-        message={toDelete ? `"${toDelete.title}" and its subtasks will be permanently deleted. This can't be undone.` : ''}
+        message={
+          toDelete ? `"${toDelete.title}" and its subtasks will be permanently deleted. This can't be undone.` : ''
+        }
         confirmLabel="Delete task"
         loading={deleting}
         onConfirm={confirmDelete}

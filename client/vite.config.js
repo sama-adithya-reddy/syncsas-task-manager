@@ -27,6 +27,8 @@ export default defineConfig(({ command, mode }) => {
       },
     },
     test: {
+      // Limit concurrent jsdom instances while keeping test isolation and timeouts intact.
+      maxWorkers: 2,
       environment: 'jsdom',
       globals: true,
       setupFiles: './src/test/setup.js',

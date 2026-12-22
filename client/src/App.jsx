@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute, PublicOnlyRoute } from './components/layout/RouteGuards';
-import AppLayout from './components/layout/AppLayout';
+import AppLayout, { Preferences } from './components/layout/AppLayout';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
@@ -18,6 +18,12 @@ export default function App() {
         <Route element={<AppLayout />}>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/today" element={<TasksPage />} />
+          <Route path="/upcoming" element={<TasksPage />} />
+          <Route path="/calendar" element={<TasksPage />} />
+          <Route path="/analytics" element={<DashboardPage />} />
+          <Route path="/categories" element={<DashboardPage />} />
+          <Route path="/settings" element={<Preferences />} />
           <Route path="/tasks" element={<TasksPage />} />
         </Route>
       </Route>

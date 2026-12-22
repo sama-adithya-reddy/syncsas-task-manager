@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 
-let tempId = 0;
-export const newSubtask = (title) => ({ key: `new-${(tempId += 1)}`, title, completed: false });
+import { newSubtask } from './subtask';
 
 /** Editable checklist used inside the task form. */
 export default function SubtaskEditor({ subtasks, onChange }) {

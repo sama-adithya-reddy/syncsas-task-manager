@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { CheckCircle2, ListPlus, Sparkles, Trash2 } from 'lucide-react';
@@ -28,7 +28,12 @@ export default function AiPlannerPanel({ onTaskUpdated }) {
   const loadTasks = useCallback(async () => {
     setListState({ status: 'loading', error: '' });
     try {
-      const { tasks: open } = await tasksApi.list({ status: 'todo,in_progress', sortBy: 'deadline', order: 'asc', limit: 50 });
+      const { tasks: open } = await tasksApi.list({
+        status: 'todo,in_progress',
+        sortBy: 'deadline',
+        order: 'asc',
+        limit: 50,
+      });
       const candidates = open.filter((t) => !t.subtasks?.length);
       setTasks(candidates);
       setSelectedId((id) => (candidates.some((t) => t.id === id) ? id : candidates[0]?.id || ''));
@@ -39,7 +44,8 @@ export default function AiPlannerPanel({ onTaskUpdated }) {
   }, []);
 
   useEffect(() => {
-    loadTasks();
+    const timer = setTimeout(loadTasks, 0);
+    return () => clearTimeout(timer);
   }, [loadTasks]);
 
   const task = tasks.find((t) => t.id === selectedId);
@@ -68,7 +74,11 @@ export default function AiPlannerPanel({ onTaskUpdated }) {
       });
     } catch (err) {
       if (reqId !== requestId.current) return;
-      setSuggestion((s) => ({ ...s, status: 'error', error: getErrorMessage(err, 'AI generation failed. Please retry.') }));
+      setSuggestion((s) => ({
+        ...s,
+        status: 'error',
+        error: getErrorMessage(err, 'AI generation failed. Please retry.'),
+      }));
     }
   }
 
@@ -113,7 +123,9 @@ export default function AiPlannerPanel({ onTaskUpdated }) {
         </div>
       )}
 
-      {listState.status === 'error' && <ErrorState title="Couldn't load your open tasks" message={listState.error} onRetry={loadTasks} />}
+      {listState.status === 'error' && (
+        <ErrorState title="Couldn't load your open tasks" message={listState.error} onRetry={loadTasks} />
+      )}
 
       {listState.status === 'ready' && tasks.length === 0 && (
         <p className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-600">
@@ -184,7 +196,9 @@ export default function AiPlannerPanel({ onTaskUpdated }) {
                           onChange={(e) =>
                             setSuggestion((s) => ({
                               ...s,
-                              value: s.value.map((v) => (v.key === item.key ? { ...v, title: e.target.value } : v)),
+                              value: s.value.map((v) =>
+                                v.key === item.key ? { ...v, title: e.target.value } : v,
+                              ),
                             }))
                           }
                         />
@@ -193,7 +207,9 @@ export default function AiPlannerPanel({ onTaskUpdated }) {
                           className="mt-1 rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
                           aria-label={`Remove suggested step ${i + 1}`}
                           disabled={saving}
-                          onClick={() => setSuggestion((s) => ({ ...s, value: s.value.filter((v) => v.key !== item.key) }))}
+                          onClick={() =>
+                            setSuggestion((s) => ({ ...s, value: s.value.filter((v) => v.key !== item.key) }))
+                          }
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>

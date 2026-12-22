@@ -53,11 +53,16 @@ describe('AI assistant', () => {
     await user.type(box, 'My edited description');
     await user.click(screen.getByRole('button', { name: /use description/i }));
     expect(onAcceptDescription).toHaveBeenCalledWith('My edited description');
-    expect(aiApi.description).toHaveBeenCalledWith({ title: 'Prepare investor pitch', variant: 0 });
+    expect(aiApi.description).toHaveBeenCalledWith(
+      { title: 'Prepare investor pitch', variant: 0 },
+      expect.any(AbortSignal),
+    );
   });
 
   test('regenerate requests a new variant; discard removes the suggestion', async () => {
-    aiApi.description.mockResolvedValueOnce({ description: 'First', mock: true }).mockResolvedValueOnce({ description: 'Second', mock: true });
+    aiApi.description
+      .mockResolvedValueOnce({ description: 'First', mock: true })
+      .mockResolvedValueOnce({ description: 'Second', mock: true });
     const { user, onAcceptDescription } = setup();
 
     await user.click(screen.getByRole('button', { name: /generate description/i }));
@@ -65,7 +70,10 @@ describe('AI assistant', () => {
 
     await user.click(screen.getByRole('button', { name: /regenerate/i }));
     expect(await screen.findByDisplayValue('Second')).toBeInTheDocument();
-    expect(aiApi.description).toHaveBeenLastCalledWith(expect.objectContaining({ variant: 1 }));
+    expect(aiApi.description).toHaveBeenLastCalledWith(
+      expect.objectContaining({ variant: 1 }),
+      expect.any(AbortSignal),
+    );
 
     await user.click(screen.getByRole('button', { name: /discard/i }));
     expect(screen.queryByDisplayValue('Second')).not.toBeInTheDocument();
@@ -74,7 +82,9 @@ describe('AI assistant', () => {
 
   test('shows an error with a working retry', async () => {
     aiApi.subtasks
-      .mockRejectedValueOnce({ response: { data: { error: { message: 'Could not reach the AI provider. Please retry.' } } } })
+      .mockRejectedValueOnce({
+        response: { data: { error: { message: 'Could not reach the AI provider. Please retry.' } } },
+      })
       .mockResolvedValueOnce({ subtasks: ['Outline the story', 'Build slides'], mock: true });
     const { user } = setup();
 
@@ -144,13 +154,38 @@ describe('task form with AI suggestions', () => {
   test('editing sends an update for the existing task', async () => {
     const user = userEvent.setup();
     tasksApi.update.mockResolvedValue({ id: 't1' });
-    const task = { id: 't1', title: 'Old', description: '', status: 'todo', priority: 'low', category: 'Work', deadline: null, subtasks: [], aiGenerated: false };
+    const task = {
+      id: 't1',
+      title: 'Old',
+      description: '',
+      status: 'todo',
+      priority: 'low',
+      category: 'Work',
+      deadline: null,
+      subtasks: [],
+      aiGenerated: false,
+    };
     render(<TaskFormModal open task={task} categories={['Work']} onClose={vi.fn()} onSaved={vi.fn()} />);
     const title = screen.getByRole('textbox', { name: 'Title' });
     await user.clear(title);
     await user.type(title, 'New title');
     await user.selectOptions(screen.getByLabelText('Status'), 'in_progress');
     await user.click(screen.getByRole('button', { name: /save changes/i }));
-    await waitFor(() => expect(tasksApi.update).toHaveBeenCalledWith('t1', expect.objectContaining({ title: 'New title', status: 'in_progress' })));
+    await waitFor(() =>
+      expect(tasksApi.update).toHaveBeenCalledWith(
+        't1',
+        expect.objectContaining({ title: 'New title', status: 'in_progress' }),
+      ),
+    );
   });
+});
+test('cancelling generation aborts the in-flight request', async () => {
+  aiApi.description.mockReturnValueOnce(new Promise(() => {}));
+  const { user } = setup();
+  await user.click(screen.getByRole('button', { name: /generate description/i }));
+  const signal = aiApi.description.mock.calls[0][1];
+  expect(signal.aborted).toBe(false);
+  await user.click(screen.getByRole('button', { name: /cancel generation/i }));
+  expect(signal.aborted).toBe(true);
+  expect(screen.queryByRole('status', { name: /generating suggestion/i })).not.toBeInTheDocument();
 });

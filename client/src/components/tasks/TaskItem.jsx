@@ -1,5 +1,16 @@
 import { useState } from 'react';
-import { Calendar, ChevronDown, Circle, CircleCheck, ListTodo, Pencil, Sparkles, Tag, Trash2, Timer } from 'lucide-react';
+import {
+  Calendar,
+  ChevronDown,
+  Circle,
+  CircleCheck,
+  ListTodo,
+  Pencil,
+  Sparkles,
+  Tag,
+  Trash2,
+  Timer,
+} from 'lucide-react';
 import { PriorityBadge } from '../ui/Badge';
 import { STATUSES } from '../../utils/constants';
 import { formatDate, isOverdue, relativeDeadline } from '../../utils/format';
@@ -8,7 +19,7 @@ import { formatDate, isOverdue, relativeDeadline } from '../../utils/format';
  * One task row. All changes are reported up (onUpdate/onEdit/onDelete) so the
  * page owns the API calls and list state.
  */
-export default function TaskItem({ task, onUpdate, onEdit, onDelete, busy = false }) {
+export default function TaskItem({ task, handle, onOpen, onUpdate, onEdit, onDelete, busy = false }) {
   const [expanded, setExpanded] = useState(false);
   const overdue = isOverdue(task);
   const completed = task.status === 'completed';
@@ -18,12 +29,21 @@ export default function TaskItem({ task, onUpdate, onEdit, onDelete, busy = fals
   const toggleComplete = () => onUpdate(task, { status: completed ? 'todo' : 'completed' });
   const toggleSubtask = (sub) =>
     onUpdate(task, {
-      subtasks: task.subtasks.map((s) => ({ id: s.id, title: s.title, completed: s.id === sub.id ? !s.completed : s.completed })),
+      subtasks: task.subtasks.map((s) => ({
+        id: s.id,
+        title: s.title,
+        completed: s.id === sub.id ? !s.completed : s.completed,
+      })),
     });
 
   return (
-    <li className={`group card p-4 transition-shadow hover:shadow-md ${busy ? 'opacity-60' : ''}`} aria-busy={busy || undefined}>
+    <li
+      data-task-id={task.id}
+      className={`tf-item group card p-3 transition-shadow hover:shadow-md ${busy ? 'opacity-90' : ''}`}
+      aria-busy={busy || undefined}
+    >
       <div className="flex items-start gap-3">
+        {handle}
         <button
           type="button"
           onClick={toggleComplete}
@@ -31,14 +51,28 @@ export default function TaskItem({ task, onUpdate, onEdit, onDelete, busy = fals
           className={`mt-0.5 shrink-0 rounded-full ${completed ? 'text-emerald-500' : 'text-slate-300 hover:text-brand-500'}`}
           aria-label={completed ? `Mark "${task.title}" as not completed` : `Mark "${task.title}" as completed`}
         >
-          {completed ? <CircleCheck className="h-5.5 w-5.5" aria-hidden="true" /> : <Circle className="h-5.5 w-5.5" aria-hidden="true" />}
+          {completed ? (
+            <CircleCheck className="tf-complete h-5.5 w-5.5" aria-hidden="true" />
+          ) : (
+            <Circle className="h-5.5 w-5.5" aria-hidden="true" />
+          )}
         </button>
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
             <div className="min-w-0">
-              <h3 className={`break-words text-sm font-semibold ${completed ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{task.title}</h3>
-              {task.description && <p className="mt-0.5 line-clamp-2 text-sm text-slate-500">{task.description.replace(/\s+/g, ' ')}</p>}
+              <h3
+                className={`break-words text-sm font-semibold ${completed ? 'text-slate-600 line-through' : 'text-slate-900'}`}
+              >
+                <button className="text-left hover:text-brand-600" disabled={busy} onClick={onOpen}>
+                  {task.title}
+                </button>
+              </h3>
+              {task.description && (
+                <p className="mt-0.5 line-clamp-2 text-sm text-slate-500">
+                  {task.description.replace(/\s+/g, ' ')}
+                </p>
+              )}
             </div>
 
             <div className="flex items-center gap-1">
@@ -58,10 +92,22 @@ export default function TaskItem({ task, onUpdate, onEdit, onDelete, busy = fals
                   </option>
                 ))}
               </select>
-              <button type="button" onClick={() => onEdit(task)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label={`Edit "${task.title}"`}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onEdit(task)}
+                className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-700"
+                aria-label={`Edit "${task.title}"`}
+              >
                 <Pencil className="h-4 w-4" aria-hidden="true" />
               </button>
-              <button type="button" onClick={() => onDelete(task)} className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label={`Delete "${task.title}"`}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onDelete(task)}
+                className="rounded-lg p-2 text-slate-600 hover:bg-red-50 hover:text-red-600"
+                aria-label={`Delete "${task.title}"`}
+              >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
@@ -80,7 +126,12 @@ export default function TaskItem({ task, onUpdate, onEdit, onDelete, busy = fals
             {task.deadline && (
               <span
                 className={`inline-flex items-center gap-1 ${overdue ? 'font-medium text-red-600' : ''}`}
-                title={formatDate(task.deadline, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+                title={formatDate(task.deadline, {
+                  weekday: 'long',
+                  month: 'long',
+                  day: 'numeric',
+                  year: 'numeric',
+                })}
               >
                 <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                 {overdue ? `Overdue · ${relativeDeadline(task.deadline)}` : relativeDeadline(task.deadline)}
@@ -100,15 +151,22 @@ export default function TaskItem({ task, onUpdate, onEdit, onDelete, busy = fals
                 className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-slate-100 hover:text-slate-700"
               >
                 <ListTodo className="h-3.5 w-3.5" aria-hidden="true" />
-                {doneSubtasks}/{task.subtasks.length} subtasks
-                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+                {doneSubtasks}/{task.subtasks.length} subtasks ·{' '}
+                {Math.round((doneSubtasks / task.subtasks.length) * 100)}%
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
               </button>
             )}
           </div>
 
           {task.subtasks.length > 0 && (
             <div className="mt-2 h-1 w-full max-w-48 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-              <div className="h-full rounded-full bg-emerald-500" style={{ width: `${(doneSubtasks / task.subtasks.length) * 100}%` }} />
+              <div
+                className="h-full rounded-full bg-emerald-500"
+                style={{ width: `${(doneSubtasks / task.subtasks.length) * 100}%` }}
+              />
             </div>
           )}
 
@@ -117,8 +175,16 @@ export default function TaskItem({ task, onUpdate, onEdit, onDelete, busy = fals
               {task.subtasks.map((s) => (
                 <li key={s.id}>
                   <label className="flex cursor-pointer items-center gap-2 text-sm">
-                    <input type="checkbox" checked={s.completed} disabled={busy} onChange={() => toggleSubtask(s)} className="h-4 w-4 rounded accent-brand-600" />
-                    <span className={s.completed ? 'text-slate-400 line-through' : 'text-slate-700'}>{s.title}</span>
+                    <input
+                      type="checkbox"
+                      checked={s.completed}
+                      disabled={busy}
+                      onChange={() => toggleSubtask(s)}
+                      className="h-4 w-4 rounded accent-brand-600"
+                    />
+                    <span className={s.completed ? 'text-slate-600 line-through' : 'text-slate-700'}>
+                      {s.title}
+                    </span>
                   </label>
                 </li>
               ))}

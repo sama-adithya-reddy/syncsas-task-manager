@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { AuthProvider } from '../context/AuthContext';
+import { AuthProvider } from '../context/AuthProvider';
 
 /** Render inside a router (and optionally the auth provider). */
 export function renderWithRouter(ui, { route = '/', path = '/', withAuth = false, extraRoutes = null } = {}) {

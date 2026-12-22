@@ -3,18 +3,58 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 const SIZES = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' };
-const FOCUSABLE = 'a[href], button:not([disabled]), textarea, input:not([disabled]), select, [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE =
+  'a[href], button:not([disabled]), textarea, input:not([disabled]), select, [tabindex]:not([tabindex="-1"])';
+
+// Let focus return immediately while an inert visual copy fades away.
+function fadeOut(panel) {
+  if (!panel?.animate || !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) return;
+  const overlay = panel.parentElement;
+  const snapshot = overlay.cloneNode(true);
+  snapshot.inert = true;
+  snapshot.setAttribute('aria-hidden', 'true');
+  snapshot.classList.add('dialog-exit');
+  snapshot.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+  const copy = snapshot.querySelector('[role="dialog"]');
+  copy.removeAttribute('role');
+  document.body.append(snapshot);
+  copy.children[1].scrollTop = panel.children[1].scrollTop;
+  const side = panel.classList.contains('side-panel');
+  const shift = panel.classList.contains('navigation') ? -22 : 22;
+  const transform = side ? 'translateX(' + shift + 'px)' : 'translateY(6px) scale(.99)';
+  copy.animate([{ transform: getComputedStyle(panel).transform }, { transform }], 135);
+  const exit = snapshot.animate([{ opacity: getComputedStyle(overlay).opacity }, { opacity: 0 }], {
+    duration: 135, easing: 'ease-out', fill: 'forwards',
+  });
+  exit.onfinish = exit.oncancel = () => snapshot.remove();
+}
 
 /**
  * Accessible dialog: focus moves into the dialog, Tab is trapped inside,
  * Escape closes it, and focus returns to the opener when it closes.
  */
-export default function Modal({ open, onClose, title, description, size = 'md', children, footer, closeDisabled = false }) {
+export default function Modal({
+  open,
+  onClose,
+  title,
+  description,
+  size = 'md',
+  children,
+  footer,
+  closeDisabled = false,
+}) {
   const panelRef = useRef(null);
   const titleId = useId();
   const descId = useId();
   const onCloseRef = useRef(onClose);
   const closeDisabledRef = useRef(closeDisabled);
+  useLayoutEffect(() => {
+    if (!open) return;
+    document.querySelectorAll('.dialog-exit').forEach((node) => node.remove());
+    const panel = panelRef.current;
+    return () => fadeOut(panel);
+  }, [open]);
+
   useLayoutEffect(() => {
     onCloseRef.current = onClose;
     closeDisabledRef.current = closeDisabled;
@@ -57,17 +97,22 @@ export default function Modal({ open, onClose, title, description, size = 'md', 
   }, [open]);
 
   if (!open) return null;
+  const side = size === 'navigation' || size === 'drawer';
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
-      <div className="absolute inset-0 bg-slate-900/50" aria-hidden="true" onClick={() => !closeDisabled && onClose()} />
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4 dialog-overlay">
+      <div
+        className="absolute inset-0 bg-black/50"
+        aria-hidden="true"
+        onClick={() => !closeDisabled && onClose()}
+      />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
-        className={`relative flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl ${SIZES[size]}`}
+        className={`relative flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl ${side ? 'side-panel ' + size : SIZES[size]}`}
       >
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
           <div>
@@ -91,9 +136,13 @@ export default function Modal({ open, onClose, title, description, size = 'md', 
           </button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
-        {footer && <div className="flex flex-col-reverse gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">{footer}</div>}
+        {footer && (
+          <div className="flex flex-col-reverse gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+            {footer}
+          </div>
+        )}
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }

@@ -7,15 +7,7 @@ import { Input } from '../components/ui/Field';
 import Button from '../components/ui/Button';
 import AuthLayout from './AuthLayout';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-export function validateLogin({ email, password }) {
-  const errors = {};
-  if (!email.trim()) errors.email = 'Email is required';
-  else if (!EMAIL_RE.test(email.trim())) errors.email = 'Please enter a valid email address';
-  if (!password) errors.password = 'Password is required';
-  return errors;
-}
+import { validateLogin } from '../utils/credentials';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -27,12 +19,19 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const update = (field) => (e) => {
-    setForm((f) => ({ ...f, [field]: e.target.value }));
-    setErrors((er) => ({ ...er, [field]: undefined }));
+    const next = { ...form, [field]: e.target.value };
+    setForm(next);
+    const found = validateLogin(next);
+    setErrors((er) => ({
+      ...er,
+      [field]: found[field],
+      ...(field === 'password' && next.confirmPassword ? { confirmPassword: found.confirmPassword } : {}),
+    }));
   };
 
   async function onSubmit(e) {
     e.preventDefault();
+    if (submitting) return;
     setFormError('');
     const found = validateLogin(form);
     setErrors(found);
@@ -65,11 +64,22 @@ export default function LoginPage() {
     >
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         {formError && (
-          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+          <div
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"
+          >
             {formError}
           </div>
         )}
-        <Input label="Email" type="email" autoComplete="email" value={form.email} onChange={update('email')} error={errors.email} placeholder="you@example.com" />
+        <Input
+          label="Email"
+          type="email"
+          autoComplete="email"
+          value={form.email}
+          onChange={update('email')}
+          error={errors.email}
+          placeholder="you@example.com"
+        />
         <Input
           label="Password"
           type="password"

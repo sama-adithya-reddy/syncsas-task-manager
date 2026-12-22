@@ -1,4 +1,5 @@
-import { forwardRef, useId } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
+import { forwardRef, useId, useState } from 'react';
 
 /** Label + control + hint/error, wired up with aria attributes. */
 function FieldShell({ id, label, error, hint, required, children, className = '' }) {
@@ -7,7 +8,11 @@ function FieldShell({ id, label, error, hint, required, children, className = ''
       {label && (
         <label htmlFor={id} className="field-label">
           {label}
-          {required && <span className="ml-0.5 text-red-500" aria-hidden="true">*</span>}
+          {required && (
+            <span className="ml-0.5 text-red-500" aria-hidden="true">
+              *
+            </span>
+          )}
         </label>
       )}
       {children}
@@ -32,25 +37,46 @@ function describedBy(id, error, hint) {
   return undefined;
 }
 
-export const Input = forwardRef(function Input({ label, error, hint, className, id: idProp, required, ...props }, ref) {
+export const Input = forwardRef(function Input(
+  { label, error, hint, className, id: idProp, required, ...props },
+  ref,
+) {
   const autoId = useId();
   const id = idProp || autoId;
+  const [visible, setVisible] = useState(false);
+  const secret = props.type === 'password';
   return (
     <FieldShell id={id} label={label} error={error} hint={hint} required={required} className={className}>
-      <input
-        ref={ref}
-        id={id}
-        required={required}
-        aria-invalid={error ? 'true' : undefined}
-        aria-describedby={describedBy(id, error, hint)}
-        className="field-input"
-        {...props}
-      />
+      <div className="relative">
+        <input
+          ref={ref}
+          id={id}
+          required={required}
+          aria-invalid={error ? 'true' : undefined}
+          aria-describedby={describedBy(id, error, hint)}
+          className={secret ? 'field-input pr-12' : 'field-input'}
+          {...props}
+          type={secret && visible ? 'text' : props.type}
+        />
+        {secret && (
+          <button
+            type="button"
+            aria-label={(visible ? 'Hide ' : 'Show ') + label}
+            className="tool absolute top-1/2 right-1 -translate-y-1/2"
+            onClick={() => setVisible(!visible)}
+          >
+            {visible ? <EyeOff size={17} /> : <Eye size={17} />}
+          </button>
+        )}
+      </div>
     </FieldShell>
   );
 });
 
-export const Textarea = forwardRef(function Textarea({ label, error, hint, className, id: idProp, rows = 4, ...props }, ref) {
+export const Textarea = forwardRef(function Textarea(
+  { label, error, hint, className, id: idProp, rows = 4, ...props },
+  ref,
+) {
   const autoId = useId();
   const id = idProp || autoId;
   return (
@@ -68,7 +94,10 @@ export const Textarea = forwardRef(function Textarea({ label, error, hint, class
   );
 });
 
-export const Select = forwardRef(function Select({ label, error, hint, className, id: idProp, options, children, ...props }, ref) {
+export const Select = forwardRef(function Select(
+  { label, error, hint, className, id: idProp, options, children, ...props },
+  ref,
+) {
   const autoId = useId();
   const id = idProp || autoId;
   return (

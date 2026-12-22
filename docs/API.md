@@ -323,3 +323,7 @@ curl -s -X POST $API/tasks -H "Authorization: Bearer $TOKEN" -H "Content-Type: a
 curl -s "$API/tasks?search=report&sortBy=deadline&order=asc" -H "Authorization: Bearer $TOKEN"
 curl -s $API/dashboard/stats -H "Authorization: Bearer $TOKEN"
 ```
+
+## V2 client usage
+
+V2 retains the same routes and validators. The workspace requests GET /api/tasks with limit=100 and follows meta.pagination.totalPages. Board moves use PATCH /api/tasks/:id with the existing status field. AI cancellation aborts the browser request. A provider may continue work already dispatched by the server.
