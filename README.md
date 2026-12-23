@@ -383,7 +383,7 @@ The **AI suggestions** panel on the dashboard works the same way for existing ta
 
 ## Deployment
 
-Follow [the deployment runbook](docs/PRODUCTION-DEPLOYMENT.md). The frontend needs a same-site API on an HTTPS sibling domain. The hosted email and Atlas flows are unverified. No deployment has been performed.
+Follow [the deployment runbook](docs/PRODUCTION-DEPLOYMENT.md). Serve the frontend and API together with `SERVE_CLIENT=true`, or use separate HTTPS sibling domains. The hosted email and Atlas flows are unverified. No deployment has been performed.
 
 ## Screenshots
 

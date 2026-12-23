@@ -1,3 +1,5 @@
+const path = require('node:path');
+const fs = require('node:fs');
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
@@ -11,7 +13,7 @@ const { notFound, errorHandler } = require('./middleware/errorHandler');
  * Builds the Express app without connecting to a database or listening on a
  * port, so integration tests can mount it with Supertest.
  */
-function createApp() {
+function createApp({ clientDir = path.resolve(__dirname, '../../client/dist') } = {}) {
   const env = loadEnv();
   const app = express();
 
@@ -68,8 +70,20 @@ function createApp() {
   );
 
   app.use(express.json({ limit: '100kb' }));
-  app.get('/', (_req, res) => res.json({ success: true, data: { name: 'TaskFlow AI API', docs: '/api/health' } }));
   app.use('/api', apiRoutes());
+  app.use('/api', notFound);
+
+  if (env.SERVE_CLIENT) {
+    const index = path.join(clientDir, 'index.html');
+    if (!fs.existsSync(index)) throw new Error('Build the client before starting with SERVE_CLIENT=true');
+    app.use(express.static(clientDir, { index: false, redirect: false }));
+    app.get(/.*/, (req, res, next) => {
+      if (!req.accepts('html') || req.path.includes('.') || req.path.startsWith('/assets/')) return next();
+      res.sendFile(index);
+    });
+  } else {
+    app.get('/', (_req, res) => res.json({ success: true, data: { name: 'TaskFlow AI API', docs: '/api/health' } }));
+  }
 
   app.use(notFound);
   app.use(errorHandler);

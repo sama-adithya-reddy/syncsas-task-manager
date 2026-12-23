@@ -18,6 +18,16 @@ Use npm run dev:server:memory and npm run dev:client in separate terminals for t
 
 ## 2. Plan origins before creating services
 
+### Single web service
+
+Express can serve both the React build and the API at one HTTPS origin. Follow sections 3 and 4, then use the server settings in section 5 with these changes. The existing render.yaml configures the API only.
+
+- Use the repository root containing both client and server. Set the build command to `npm run build:single` and the start command to `npm start`. The build command performs clean dependency installs.
+- Set `SERVE_CLIENT=true` and set `CLIENT_URL` to the exact public origin, such as `https://taskflow.example.com`. Leave `VITE_API_URL` unset so requests use `/api`.
+- Keep `/api/ready` as the health check. Skip section 6. Reload `/tasks` directly and verify the browser loads the app and calls the API on the same host. Use that host for both sets of checks in section 7.
+
+### Separate frontend and API services
+
 Use separate staging and production environments. This guide uses app.staging.example.com with api.staging.example.com for staging and app.example.com with api.example.com for production. Replace every example with domains you control. Use different registrable domains for staging and production if possible. All browser endpoints require HTTPS outside local development. The SPA and API must be same-site, even though they have different origins. Two unrelated default provider domains may fail because SameSite=Lax excludes cross-site fetches. No third-party-cookie exception is required with sibling hosts.
 
 Create accounts for GitHub, MongoDB Atlas, Render, Vercel and a domain/DNS provider if needed. Recovery requires a verified sending domain and Resend account. Live AI is optional. Do not purchase anything until you have reviewed pricing and approved it.

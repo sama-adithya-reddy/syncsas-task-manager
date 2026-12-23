@@ -1,3 +1,4 @@
+process.env.SERVE_CLIENT = 'false';
 delete process.env.MONGODB_URI;
 delete process.env.RESEND_API_KEY;
 delete process.env.EMAIL_FROM;

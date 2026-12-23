@@ -27,6 +27,7 @@ const envSchema = z
     EMAIL_FROM: z.string().optional(),
     API_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
     TRUST_PROXY: booleanString,
+    SERVE_CLIENT: booleanString,
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'test' && !env.MONGODB_URI) {
