@@ -5,6 +5,8 @@
   "description": "AI-powered task and productivity management system (React + Express + MongoDB)",
   "license": "MIT",
   "scripts": {
+    "indexes:check": "node server/scripts/manage-indexes.js",
+    "indexes:apply": "node server/scripts/manage-indexes.js --apply",
     "build:single": "npm --prefix server ci --omit=dev && npm --prefix client ci --include=dev && npm run build",
     "start": "npm --prefix server start",
     "install:all": "npm --prefix server ci && npm --prefix client ci",

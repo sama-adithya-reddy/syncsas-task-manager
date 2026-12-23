@@ -12,7 +12,9 @@ async function connectDB(uri) {
     waitQueueTimeoutMS: 5000,
     connectTimeoutMS: 10000,
     socketTimeoutMS: 25000,
-    autoIndex: true,
+    autoIndex: process.env.NODE_ENV !== 'production',
+    // Creating a collection would also create its default _id index.
+    ...(process.env.NODE_ENV === 'production' ? { autoCreate: false } : {}),
   });
   return mongoose.connection;
 }
